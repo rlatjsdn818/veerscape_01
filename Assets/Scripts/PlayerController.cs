@@ -39,6 +39,15 @@ public class PlayerController : MonoBehaviour
     [Range(0.3f, 1.5f)]
     public float hitboxScale = 0.85f;
 
+    [Header("Trajectory Facing")]
+    [Tooltip("이동 궤도(진행 방향)에 맞춰 공이 그 각도만큼 기울어지도록 회전")]
+    public bool faceTrajectory = true;
+    [Tooltip("회전 추종 속도. 클수록 궤도 각도에 즉각적으로 붙습니다.")]
+    public float faceRotationSpeed = 18f;
+    [Tooltip("최대 기울기 각도 (도)")]
+    [Range(0f, 90f)]
+    public float maxFaceAngle = 70f;
+
     [Header("Entrance Settings")]
     [Tooltip("게임 시작 시 화면 밖 등장 연출 사용 여부")]
     public bool enableEntranceAnimation = true;
@@ -119,6 +128,7 @@ public class PlayerController : MonoBehaviour
     {
         isDead = false;
         transform.localScale = normalScale;
+        transform.rotation = Quaternion.identity;
         gravityDirection = -1; // 시작 시 아래(바닥) 중력
         verticalVelocity = 0f;
         ApplyHitboxSize();
@@ -151,6 +161,7 @@ public class PlayerController : MonoBehaviour
     void Update()
     {
         if (gm == null || gm.CurrentState != GameManager.GameState.Playing || isDead) return;
+        if (gm.IsPaused) return; // 일시정지 중에는 입력/이동 무시
 
         // 0. 화면 밖 등장 연출 처리
         if (isEntering)
@@ -253,6 +264,19 @@ public class PlayerController : MonoBehaviour
         }
 
         transform.position = new Vector3(newX, newY, 0f);
+
+        // 6. 궤도 방향으로 회전 (전진 속도 vs 수직 속도의 각도)
+        UpdateFacing(gm.CurrentScrollSpeed, verticalVelocity * (effectiveDeltaTime / Mathf.Max(Time.deltaTime, 0.0001f)));
+    }
+
+    void UpdateFacing(float vx, float vy)
+    {
+        if (!faceTrajectory) return;
+        float target = Mathf.Atan2(vy, Mathf.Max(vx, 0.01f)) * Mathf.Rad2Deg;
+        target = Mathf.Clamp(target, -maxFaceAngle, maxFaceAngle);
+        float current = transform.eulerAngles.z;
+        float z = Mathf.LerpAngle(current, target, 1f - Mathf.Exp(-faceRotationSpeed * Time.deltaTime));
+        transform.rotation = Quaternion.Euler(0f, 0f, z);
     }
 
     void OnBounce(Vector3 bouncePos)
@@ -333,6 +357,7 @@ public class PlayerController : MonoBehaviour
         isEntering = false;
         transform.position = new Vector3(playPositionX, 0f, 0f);
         transform.localScale = normalScale;
+        transform.rotation = Quaternion.identity;
         isDead = false;
         gravityDirection = -1;
         verticalVelocity = 0f;

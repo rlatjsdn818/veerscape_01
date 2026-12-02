@@ -1,0 +1,177 @@
+using UnityEngine;
+
+/// <summary>
+/// 단계가 바뀔 때 배경(산 레이어, 구름, 하늘, 격자)에만 ZoneVisualProfile 색을 입히고,
+/// 단계별로 배경 밝기 일렁임과 배경 깜빡임(글리치)을 줍니다.
+/// 장애물, 플레이어, UI, 화면 후처리는 건드리지 않습니다.
+/// </summary>
+public class ZoneVisualController : MonoBehaviour
+{
+    [Tooltip("단계별 배경 연출 데이터")]
+    public ZoneVisualProfile profile;
+
+    [Header("Targets (배경만)")]
+    [Tooltip("색을 입힐 패럴랙스 배경 레이어 (산 등)")]
+    public ParallaxLayer[] backgroundLayers;
+    [Tooltip("구름 배경 (선택)")]
+    public CloudBackground clouds;
+    [Tooltip("하늘색을 바꿀 카메라 (선택, 배경색 사용)")]
+    public Camera skyCamera;
+    [Tooltip("격자선/먼지 색을 넘겨줄 BackgroundController (선택)")]
+    public BackgroundController background;
+
+    private Color skyBase;
+    private ZoneVisualProfile.ZoneVisual target;
+    private float blend = 1f;
+
+    private Color curLayer, curSky, curCloud, fromLayer, fromSky, fromCloud;
+    private float curPulse, curPulseSpeed, fromPulse, fromPulseSpeed;
+    private float pulsePhase;
+
+    private float glitchCooldown, glitchTimer;
+    private Color glitchColor;
+
+    private GameManager gm;
+
+    void Start()
+    {
+        if (skyCamera != null) skyBase = skyCamera.backgroundColor;
+
+        gm = GameManager.Instance;
+        if (gm != null)
+        {
+            gm.OnZoneChanged += HandleZoneChanged;
+            gm.OnGameStart += HandleGameStart;
+        }
+
+        if (profile != null) SnapTo(profile.First);
+    }
+
+    void OnDestroy()
+    {
+        if (gm != null)
+        {
+            gm.OnZoneChanged -= HandleZoneChanged;
+            gm.OnGameStart -= HandleGameStart;
+        }
+    }
+
+    private void HandleGameStart()
+    {
+        if (profile != null) SnapTo(profile.First);
+    }
+
+    private void HandleZoneChanged(string zoneName)
+    {
+        if (profile == null) return;
+        var z = profile.Find(zoneName);
+        if (z == null || z == target) return;
+
+        fromLayer = curLayer; fromSky = curSky; fromCloud = curCloud;
+        fromPulse = curPulse; fromPulseSpeed = curPulseSpeed;
+        target = z;
+        blend = 0f;
+        ResetGlitchCooldown();
+    }
+
+    private void SnapTo(ZoneVisualProfile.ZoneVisual z)
+    {
+        if (z == null) return;
+        target = z;
+        blend = 1f;
+        curLayer = z.layerTint; curSky = z.skyTint; curCloud = z.cloudTint;
+        curPulse = z.pulseAmount; curPulseSpeed = z.pulseSpeed;
+        glitchTimer = 0f;
+        ResetGlitchCooldown();
+        Apply();
+    }
+
+    void Update()
+    {
+        if (target == null) return;
+
+        // 1. 단계 전환 보간
+        if (blend < 1f)
+        {
+            float dur = profile != null ? Mathf.Max(0.01f, profile.transitionDuration) : 1f;
+            blend = Mathf.Min(1f, blend + Time.unscaledDeltaTime / dur);
+            float t = blend * blend * (3f - 2f * blend);
+            curLayer = Color.Lerp(fromLayer, target.layerTint, t);
+            curSky = Color.Lerp(fromSky, target.skyTint, t);
+            curCloud = Color.Lerp(fromCloud, target.cloudTint, t);
+            curPulse = Mathf.Lerp(fromPulse, target.pulseAmount, t);
+            curPulseSpeed = Mathf.Lerp(fromPulseSpeed, target.pulseSpeed, t);
+        }
+
+        // 2. 밝기 일렁임 / 글리치 (scaled time: 일시정지 시 멈춤)
+        pulsePhase += Time.deltaTime * curPulseSpeed * Mathf.PI * 2f;
+        UpdateGlitch();
+
+        Apply();
+    }
+
+    private void UpdateGlitch()
+    {
+        bool playing = gm != null && gm.CurrentState == GameManager.GameState.Playing && !gm.IsPaused;
+        if (!playing || target.glitchIntervalMax <= 0f || target.glitchStrength <= 0f)
+        {
+            glitchTimer = 0f;
+            return;
+        }
+
+        if (glitchTimer > 0f)
+        {
+            glitchTimer -= Time.deltaTime;
+            return;
+        }
+
+        glitchCooldown -= Time.deltaTime;
+        if (glitchCooldown <= 0f)
+        {
+            float s = target.glitchStrength;
+            glitchTimer = Random.Range(0.05f, 0.15f) * (0.5f + s);
+            // 배경이 순간적으로 엉뚱한 색/밝기로 튐
+            glitchColor = Color.Lerp(curLayer, Color.HSVToRGB(Random.value, 0.7f, Random.Range(0.05f, 1.2f)), s);
+            ResetGlitchCooldown();
+        }
+    }
+
+    private void ResetGlitchCooldown()
+    {
+        if (target == null) return;
+        float min = Mathf.Max(0.1f, target.glitchIntervalMin);
+        float max = Mathf.Max(min, target.glitchIntervalMax);
+        glitchCooldown = Random.Range(min, max);
+    }
+
+    private void Apply()
+    {
+        // 일렁임: 0 ~ pulseAmount 만큼 어두워졌다 돌아옴
+        float pulse = 1f - curPulse * (0.5f + 0.5f * Mathf.Sin(pulsePhase));
+        bool glitching = glitchTimer > 0f;
+
+        Color layer = glitching ? glitchColor : curLayer * pulse;
+        layer.a = 1f;
+        Color sky = (glitching ? Color.Lerp(curSky, glitchColor, 0.5f) : curSky * pulse);
+        sky.a = 1f;
+
+        if (backgroundLayers != null)
+        {
+            foreach (var l in backgroundLayers)
+                if (l != null) l.SetTint(layer);
+        }
+        if (clouds != null)
+        {
+            Color c = curCloud;
+            if (glitching) c.a *= 0.3f;
+            clouds.SetTint(c);
+        }
+        if (skyCamera != null)
+        {
+            Color s = skyBase * sky;
+            s.a = skyBase.a;
+            skyCamera.backgroundColor = s;
+        }
+        if (background != null) background.SetExternalZoneColor(target.gridColor);
+    }
+}

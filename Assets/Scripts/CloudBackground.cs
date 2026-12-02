@@ -55,7 +55,11 @@ public class CloudBackground : MonoBehaviour
         public GameObject obj;
         public SpriteRenderer sr;
         public float currentScale;
+        public float alpha;
     }
+
+    // 단계 연출용 색 (흰색 = 원래 색)
+    private Color tint = Color.white;
 
     private List<CloudItem> clouds = new List<CloudItem>();
     private Camera cam;
@@ -218,8 +222,23 @@ public class CloudBackground : MonoBehaviour
 
         // 투명도(알파) 랜덤 (은은한 분위기)
         float alpha = Random.Range(minAlpha, maxAlpha);
-        item.sr.color = new Color(1f, 1f, 1f, alpha);
+        item.alpha = alpha;
+        item.sr.color = new Color(tint.r, tint.g, tint.b, alpha * tint.a);
         item.sr.sortingOrder = sortingOrder;
+    }
+
+    /// <summary>
+    /// 단계 연출용 색 적용 (흰색 = 원래 색, 알파는 각 구름의 투명도에 곱해짐)
+    /// </summary>
+    public void SetTint(Color multiplier)
+    {
+        tint = multiplier;
+        for (int i = 0; i < clouds.Count; i++)
+        {
+            var c = clouds[i];
+            if (c == null || c.sr == null) continue;
+            c.sr.color = new Color(tint.r, tint.g, tint.b, c.alpha * tint.a);
+        }
     }
 
     /// <summary>

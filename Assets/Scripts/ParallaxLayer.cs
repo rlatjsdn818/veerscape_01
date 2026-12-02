@@ -45,6 +45,8 @@ public class ParallaxLayer : MonoBehaviour
     public float overlapCorrection = 0.02f;
 
     private SpriteRenderer sr;
+    private SpriteRenderer cloneRenderer;
+    private Color baseColor = Color.white;
     private float spriteWidth;
 
     // 타일링을 위한 복제본
@@ -88,6 +90,7 @@ public class ParallaxLayer : MonoBehaviour
     {
         sr = GetComponent<SpriteRenderer>();
         sr.sortingOrder = sortingOrder;
+        baseColor = sr.color;
 
         if (sr.sprite == null)
         {
@@ -166,6 +169,19 @@ public class ParallaxLayer : MonoBehaviour
         cloneSR.flipY = sr.flipY;
 
         tileB = clone.transform;
+        cloneRenderer = cloneSR;
+    }
+
+    /// <summary>
+    /// 단계 연출용 색 적용. 원래 색에 곱해집니다 (흰색 = 원래 색).
+    /// </summary>
+    public void SetTint(Color multiplier)
+    {
+        if (sr == null) return;
+        Color c = baseColor * multiplier;
+        c.a = baseColor.a;
+        sr.color = c;
+        if (cloneRenderer != null) cloneRenderer.color = c;
     }
 
     void Update()

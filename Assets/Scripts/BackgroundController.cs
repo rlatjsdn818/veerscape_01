@@ -174,8 +174,21 @@ public class BackgroundController : MonoBehaviour
         }
     }
 
+    private bool hasExternalColor;
+
+    /// <summary>
+    /// 단계 데이터(ZoneVisualProfile)에서 격자/파티클 색을 받음.
+    /// 한 번이라도 호출되면 아래 기본 색 대신 이 값을 씁니다.
+    /// </summary>
+    public void SetExternalZoneColor(Color c)
+    {
+        hasExternalColor = true;
+        targetColor = c;
+    }
+
     private void SetZoneColor(string zoneName)
     {
+        if (hasExternalColor) return;
         switch (zoneName)
         {
             case "BASIC": ColorUtility.TryParseHtmlString("#0A3030", out targetColor); break;

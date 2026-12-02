@@ -26,6 +26,8 @@ public class GameManager : MonoBehaviour
     public bool IsCheatUsed { get; private set; }
     public float BestDistance { get; private set; }
     public float CurrentScrollSpeed { get; private set; }
+    // 일시정지 여부 (Playing 상태에서만 true 가 될 수 있음)
+    public bool IsPaused { get; private set; }
 
     // ── 부스트 ──
     private float boostTimer;
@@ -48,6 +50,7 @@ public class GameManager : MonoBehaviour
     public event Action<int> OnNearMiss;      // combo count
     public event Action<string> OnZoneChanged; // zone name
     public event Action<int> OnShardCollected; // total collected this run
+    public event Action<bool> OnPauseChanged;  // paused?
 
     // ── 샤드(코인) ──
     public int ShardsCollected { get; private set; }
@@ -185,6 +188,7 @@ public class GameManager : MonoBehaviour
     public void StartGame()
     {
         CurrentState = GameState.Playing;
+        IsPaused = false;
         Distance = 0f;
         IsCheatUsed = false;
         NearMissCombo = 0;
@@ -236,6 +240,19 @@ public class GameManager : MonoBehaviour
         PlayerPrefs.DeleteKey("VeerscapeBest");
         PlayerPrefs.Save();
         Debug.Log("[GameManager] Best Distance reset to 0m.");
+    }
+
+    /// <summary>
+    /// 인게임 일시정지 / 재개. 플레이 중일 때만 일시정지할 수 있습니다.
+    /// </summary>
+    public void SetPaused(bool paused)
+    {
+        if (paused && CurrentState != GameState.Playing) return;
+        if (IsPaused == paused) return;
+
+        IsPaused = paused;
+        Time.timeScale = paused ? 0f : 1f;
+        OnPauseChanged?.Invoke(paused);
     }
 
     public void EndGame()

@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34894e3dc6eb8cb4f8fe103929ebcb8b, type: 3}
+  m_Name: PlayerSkinDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSkinDatabase
+  defaultSprite: {fileID: 3387801042340290004, guid: 9b77d5ca4ab0d194a8b2d97a75c23a01, type: 3}
+  defaultDisplayName: Default
+  skinFolderPath: Assets/Sprites/1x
+  autoRefresh: 1
+  skins:
+  - id: "\uACF52"
+    displayName: "\uACF52"
+    sprite: {fileID: 8569617498619072780, guid: 87f78434ae2ef474faab1bd7ac4e6394, type: 3}
+  - id: "\uACF53"
+    displayName: "\uACF53"
+    sprite: {fileID: 5123937651312906081, guid: 92a9112514852a347b246eebbad9feda, type: 3}
+  - id: "\uACF54"
+    displayName: "\uACF54"
+    sprite: {fileID: -9160151767314152676, guid: 20723195efae0254b8a1697ea8508396, type: 3}
+  - id: "\uACF55"
+    displayName: "\uACF55"
+    sprite: {fileID: 8214465407557838204, guid: 3c264e1c2f61cc54b9f7b70c07a14c7d, type: 3}
+  - id: "\uACF56"
+    displayName: "\uACF56"
+    sprite: {fileID: 7921718613359686095, guid: 3707b24a1be5eb448b3601e053640aa7, type: 3}
