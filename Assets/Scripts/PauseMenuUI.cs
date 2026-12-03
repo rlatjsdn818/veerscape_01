@@ -4,7 +4,8 @@ using UnityEngine.UI;
 /// <summary>
 /// 인게임 일시정지 창 (인스펙터 바인딩 기반).
 /// - 게임 시작 후(Playing) Esc 로 일시정지 / 재개 토글
-/// - BGM / SFX 볼륨 슬라이더 (옵션 창과 같은 PlayerPrefs 값 공유)
+/// - 옵션 버튼: 메인화면과 같은 옵션 창(볼륨 / 키바인딩 등)을 그대로 엶
+///   옵션 창이 열려 있을 때 Esc 는 옵션 창만 닫고 일시정지 창으로 돌아옴
 /// - 메인화면으로 나가기 버튼
 /// </summary>
 public class PauseMenuUI : MonoBehaviour
@@ -13,17 +14,14 @@ public class PauseMenuUI : MonoBehaviour
     [Tooltip("일시정지 창 패널")]
     public GameObject pausePanel;
 
-    [Header("Volume")]
-    [Tooltip("음악(BGM) 볼륨 슬라이더")]
-    public Slider bgmSlider;
-    [Tooltip("사운드(SFX) 볼륨 슬라이더")]
-    public Slider sfxSlider;
-
     [Header("Buttons")]
+    [Tooltip("옵션 창 열기 버튼 (메인화면 옵션과 동일한 창)")]
+    public Button optionsButton;
     [Tooltip("메인화면으로 나가기 버튼")]
     public Button mainMenuButton;
 
     private GameManager gm;
+    private UIManager ui;
 
     void Start()
     {
@@ -34,8 +32,9 @@ public class PauseMenuUI : MonoBehaviour
             gm.OnGameOver += HandleGameOver;
         }
 
-        if (bgmSlider != null) bgmSlider.onValueChanged.AddListener(OnBGMChanged);
-        if (sfxSlider != null) sfxSlider.onValueChanged.AddListener(OnSFXChanged);
+        ui = UIManager.Instance;
+
+        if (optionsButton != null) optionsButton.onClick.AddListener(OnOptionsClicked);
         if (mainMenuButton != null) mainMenuButton.onClick.AddListener(OnMainMenuClicked);
 
         if (pausePanel != null) pausePanel.SetActive(false);
@@ -53,24 +52,30 @@ public class PauseMenuUI : MonoBehaviour
     void Update()
     {
         if (gm == null || gm.CurrentState != GameManager.GameState.Playing) return;
-        if (EscapePressed()) gm.SetPaused(!gm.IsPaused);
-    }
+        if (!UIManager.EscapePressedThisFrame()) return;
 
-    private static bool EscapePressed()
-    {
-        bool pressed = Input.GetKeyDown(KeyCode.Escape);
-#if ENABLE_INPUT_SYSTEM
-        var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame) pressed = true;
-#endif
-        return pressed;
+        // 옵션 창이 열려 있거나 이번 프레임 Esc 를 옵션 창(키 입력 취소 등)이 이미 썼으면 무시
+        if (ui != null && (ui.IsOptionsOpen || ui.EscapeConsumedThisFrame)) return;
+
+        gm.SetPaused(!gm.IsPaused);
     }
 
     private void HandlePauseChanged(bool paused)
     {
         if (pausePanel == null) return;
-        pausePanel.SetActive(paused);
-        if (paused) SyncSliders();
+
+        if (paused)
+        {
+            // HUD 등 다른 패널은 숨기고 일시정지 창만 표시
+            if (ui != null) ui.ShowOverlay(pausePanel);
+            else pausePanel.SetActive(true);
+        }
+        else
+        {
+            if (ui != null && ui.IsOptionsOpen) ui.CloseOptions(); // 재개되면 옵션 창도 닫기
+            if (ui != null) ui.HideOverlay(pausePanel);            // 숨겼던 HUD 복원
+            else pausePanel.SetActive(false);
+        }
     }
 
     private void HandleGameOver()
@@ -78,21 +83,10 @@ public class PauseMenuUI : MonoBehaviour
         if (pausePanel != null) pausePanel.SetActive(false);
     }
 
-    /// <summary>옵션 창에서 바꾼 값과 맞추기 위해 저장값으로 슬라이더 갱신</summary>
-    private void SyncSliders()
+    private void OnOptionsClicked()
     {
-        if (bgmSlider != null) bgmSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat("BGMVolume", 1f));
-        if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat("SFXVolume", 1f));
-    }
-
-    private void OnBGMChanged(float value)
-    {
-        if (BGMManager.Instance != null) BGMManager.Instance.SetVolume(value);
-    }
-
-    private void OnSFXChanged(float value)
-    {
-        if (SFXManager.Instance != null) SFXManager.Instance.SetVolume(value);
+        // 옵션 창이 일시정지 창을 가렸다가, 닫으면 일시정지 창이 자동으로 다시 보임
+        if (ui != null) ui.OpenOptions();
     }
 
     private void OnMainMenuClicked()

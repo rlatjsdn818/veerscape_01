@@ -25,6 +25,7 @@ public class UIManager : MonoBehaviour
     public TMP_Text bestDistanceText;
     public Button startButton;
     public Button optionsButton; // 옵션 창 열기 버튼
+    public Button exitButton;    // 게임 종료 버튼
 
     [Header("Options Elements")]
     public Slider bgmSlider; // BGM 볼륨 조절 슬라이더
@@ -38,6 +39,14 @@ public class UIManager : MonoBehaviour
     public Button addKeyButton;           // + 새 키 추가 버튼
     public Button resetKeybindsButton;    // 기본값 초기화 버튼
     public TMP_Text keybindStatusText;    // 상태 안내 문구 ("Press any key...")
+
+    [Header("Keybind List Layout")]
+    [Tooltip("스크롤 없이 한 번에 보여줄 키 개수. 이보다 많으면 목록이 스크롤됩니다.")]
+    [Min(1)] public int maxVisibleKeys = 4;
+    [Tooltip("등록 가능한 최대 키 개수 (0 = 무제한)")]
+    [Min(0)] public int maxKeybinds = 8;
+    [Tooltip("스크롤바 두께(px)")]
+    public float keyScrollbarWidth = 6f;
 
     [Header("Game Over Elements")]
     public TMP_Text finalDistanceText;
@@ -53,6 +62,7 @@ public class UIManager : MonoBehaviour
     private float titleShowTime;
     private float gameOverTime;
     private bool isListeningForKey = false;
+    private ScrollRect keyScrollRect;
 
     // 씬 재로드 후 곧바로 게임을 시작할지 여부
     private static bool autoStartNextRun = false;
@@ -111,6 +121,12 @@ public class UIManager : MonoBehaviour
             optionsCloseButton.onClick.AddListener(CloseOptions);
         }
 
+        // 게임 종료 버튼 연결
+        if (exitButton != null)
+        {
+            exitButton.onClick.AddListener(QuitGame);
+        }
+
         // 슬라이더 초기값 및 리스너 등록
         InitOptionsSliders();
 
@@ -120,6 +136,7 @@ public class UIManager : MonoBehaviour
         if (autoStartNextRun)
         {
             // 재시작 시 타이틀 패널 깜빡임 방지 및 HUD 선표시
+            ClearOverlayMemory();
             if (titlePanel != null) titlePanel.SetActive(false);
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (optionsPanel != null) optionsPanel.SetActive(false);
@@ -194,21 +211,122 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    /// <summary>옵션 창이 열려 있는지 (메인화면 / 일시정지 공용)</summary>
+    public bool IsOptionsOpen => optionsPanel != null && optionsPanel.activeSelf;
+
+    /// <summary>옵션 창이 닫혔을 때 (일시정지 창 복귀용)</summary>
+    public event System.Action OnOptionsClosed;
+
+    /// <summary>이번 프레임의 Esc 를 옵션 창(닫기 / 키 입력 취소)이 이미 사용했는지</summary>
+    public bool EscapeConsumedThisFrame => escapeConsumedFrame == Time.frameCount;
+    private int escapeConsumedFrame = -1;
+
+    #region Overlay Panels (겹침 방지)
+    // 오버레이 패널(옵션 / 커스터마이즈 / 일시정지)을 열 때 같은 캔버스의 다른 패널을 잠시 숨기고,
+    // 닫을 때 숨겼던 패널만 그대로 되돌립니다. 패널 위에 패널이 겹쳐 보이지 않도록 하기 위함.
+    private readonly System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.List<GameObject>> overlayHidden
+        = new System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.List<GameObject>>();
+
+    /// <summary>overlay 패널만 보이도록 형제 패널들을 숨기고 overlay 를 엽니다.</summary>
+    public void ShowOverlay(GameObject overlay)
+    {
+        if (overlay == null) return;
+        Transform parent = overlay.transform.parent;
+
+        if (!overlayHidden.TryGetValue(overlay, out var hidden))
+        {
+            hidden = new System.Collections.Generic.List<GameObject>();
+            overlayHidden[overlay] = hidden;
+        }
+
+        if (parent != null)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                GameObject other = parent.GetChild(i).gameObject;
+                if (other == overlay || !other.activeSelf) continue;
+                other.SetActive(false);
+                if (!hidden.Contains(other)) hidden.Add(other);
+            }
+        }
+
+        overlay.transform.SetAsLastSibling();
+        overlay.SetActive(true);
+    }
+
+    /// <summary>overlay 패널을 닫고, 열 때 숨겼던 패널들을 다시 보이게 합니다.</summary>
+    public void HideOverlay(GameObject overlay)
+    {
+        if (overlay == null) return;
+        overlay.SetActive(false);
+
+        if (overlayHidden.TryGetValue(overlay, out var hidden))
+        {
+            foreach (var go in hidden)
+            {
+                if (go != null) go.SetActive(true);
+            }
+            hidden.Clear();
+        }
+    }
+
+    /// <summary>기본 화면(타이틀 / HUD / 게임오버)이 바뀌면 이전 복원 기록은 버립니다.</summary>
+    private void ClearOverlayMemory()
+    {
+        foreach (var kv in overlayHidden) kv.Value.Clear();
+    }
+    #endregion
+
     public void OpenOptions()
     {
         if (optionsPanel != null)
         {
-            optionsPanel.SetActive(true);
+            // 다른 패널(타이틀 / 일시정지 등)은 숨기고 옵션 창만 표시
+            ShowOverlay(optionsPanel);
+            SyncVolumeSliders();
             RefreshKeybindList();
+            UpdateKeybindStatus("");
+            if (keyScrollRect != null) keyScrollRect.verticalNormalizedPosition = 1f; // 맨 위부터 표시
         }
     }
 
     public void CloseOptions()
     {
-        if (optionsPanel != null)
+        if (optionsPanel != null && optionsPanel.activeSelf)
         {
-            optionsPanel.SetActive(false);
+            isListeningForKey = false;
+            HideOverlay(optionsPanel); // 열기 전에 보이던 패널 복원
+            OnOptionsClosed?.Invoke();
         }
+    }
+
+    /// <summary>저장된 볼륨 값으로 슬라이더 표시만 갱신 (이벤트 발생 없음)</summary>
+    private void SyncVolumeSliders()
+    {
+        if (bgmSlider != null) bgmSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat("BGMVolume", 1f));
+        if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat("SFXVolume", 1f));
+    }
+
+    /// <summary>Esc 가 이번 프레임에 눌렸는지 (레거시 Input + New Input System)</summary>
+    public static bool EscapePressedThisFrame()
+    {
+        bool pressed = Input.GetKeyDown(KeyCode.Escape);
+#if ENABLE_INPUT_SYSTEM
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.escapeKey.wasPressedThisFrame) pressed = true;
+#endif
+        return pressed;
+    }
+
+    /// <summary>게임 종료 (에디터에서는 플레이 모드 중지)</summary>
+    public void QuitGame()
+    {
+        PlayerPrefs.Save();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     // 시작 버튼 클릭 시 게임 시작
@@ -238,7 +356,18 @@ public class UIManager : MonoBehaviour
 
     void Update()
     {
-        CheckKeyInputForBinding();
+        if (isListeningForKey)
+        {
+            // 키 입력 대기 중의 Esc 는 "바인딩 취소" 로만 사용
+            if (EscapePressedThisFrame()) escapeConsumedFrame = Time.frameCount;
+            CheckKeyInputForBinding();
+        }
+        else if (IsOptionsOpen && EscapePressedThisFrame())
+        {
+            // 옵션 창이 열려 있으면 Esc 로 닫기 (메인화면 / 일시정지 공용)
+            escapeConsumedFrame = Time.frameCount;
+            CloseOptions();
+        }
 
         if (gm == null) return;
 
@@ -284,6 +413,9 @@ public class UIManager : MonoBehaviour
     #region Keybind UI Logic
     private void InitKeybindUI()
     {
+        // 키 목록을 고정 높이 스크롤 영역으로 감싸서 화면 밖으로 넘치지 않게 함
+        SetupKeyScrollView();
+
         // 씬 오브젝트를 강제로 비활성화하거나 파괴하지 않음
         if (keyItemTemplate != null)
         {
@@ -322,6 +454,8 @@ public class UIManager : MonoBehaviour
             Transform child = keyContainer.GetChild(i);
             if (child.gameObject != keyItemTemplate)
             {
+                // Destroy는 프레임 끝에 처리되므로 먼저 비활성화해서 레이아웃에서 즉시 빠지게 함
+                child.gameObject.SetActive(false);
                 Destroy(child.gameObject);
             }
         }
@@ -379,9 +513,135 @@ public class UIManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// keyContainer를 런타임에 ScrollRect(마스크 + 얇은 스크롤바)로 감쌉니다.
+    /// 씬 구조를 직접 수정하지 않아도 되며, 이미 ScrollRect 안에 있으면 그걸 그대로 사용합니다.
+    /// </summary>
+    private void SetupKeyScrollView()
+    {
+        if (keyScrollRect != null) return;
+        RectTransform content = keyContainer as RectTransform;
+        if (content == null || content.parent == null) return;
+
+        // 씬에서 직접 ScrollView를 구성해둔 경우 재사용
+        ScrollRect existing = content.parent.GetComponentInParent<ScrollRect>();
+        if (existing != null && existing.content == content)
+        {
+            keyScrollRect = existing;
+            return;
+        }
+
+        // 표시 영역 크기 계산 (템플릿 크기 + 레이아웃 패딩/간격 기준)
+        float itemW = 200f, itemH = 76f;
+        if (keyItemTemplate != null && keyItemTemplate.transform is RectTransform trt)
+        {
+            itemW = trt.rect.width;
+            itemH = trt.rect.height;
+        }
+        float spacing = 0f;
+        RectOffset pad = new RectOffset();
+        var vlg = content.GetComponent<VerticalLayoutGroup>();
+        if (vlg != null)
+        {
+            spacing = vlg.spacing;
+            pad = vlg.padding;
+        }
+        int rows = Mathf.Max(1, maxVisibleKeys);
+        float viewH = pad.top + pad.bottom + rows * itemH + (rows - 1) * spacing;
+        float viewW = Mathf.Max(content.rect.width, pad.left + pad.right + itemW) + keyScrollbarWidth + 4f;
+
+        // 1) 뷰포트 (기존 KeyContainer 자리에 그대로 배치)
+        var viewGO = new GameObject("KeyScrollView", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+        viewGO.layer = content.gameObject.layer;
+        var viewRT = (RectTransform)viewGO.transform;
+        viewRT.SetParent(content.parent, false);
+        viewRT.SetSiblingIndex(content.GetSiblingIndex());
+        viewRT.anchorMin = content.anchorMin;
+        viewRT.anchorMax = content.anchorMax;
+        viewRT.pivot = content.pivot;
+        viewRT.anchoredPosition = content.anchoredPosition;
+        viewRT.sizeDelta = new Vector2(viewW, viewH);
+
+        var viewImg = viewGO.GetComponent<Image>();
+        viewImg.color = new Color(0f, 0f, 0f, 0f); // 투명하지만 빈 공간에서도 휠 스크롤 받도록 raycast 유지
+
+        // 2) 기존 KeyContainer를 콘텐츠로 이동 (왼쪽 상단 기준, 스크롤바 공간 확보)
+        content.SetParent(viewRT, false);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(0f, 1f);
+        content.pivot = new Vector2(0f, 1f);
+        content.anchoredPosition = Vector2.zero;
+
+        // 3) 얇은 세로 스크롤바 (오른쪽 끝)
+        var sbGO = new GameObject("KeyScrollbar", typeof(RectTransform), typeof(Image), typeof(Scrollbar));
+        sbGO.layer = content.gameObject.layer;
+        var sbRT = (RectTransform)sbGO.transform;
+        sbRT.SetParent(viewRT, false);
+        sbRT.anchorMin = new Vector2(1f, 0f);
+        sbRT.anchorMax = new Vector2(1f, 1f);
+        sbRT.pivot = new Vector2(1f, 0.5f);
+        sbRT.anchoredPosition = Vector2.zero;
+        sbRT.sizeDelta = new Vector2(keyScrollbarWidth, -(pad.top + pad.bottom));
+        sbGO.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.08f);
+
+        var areaGO = new GameObject("Sliding Area", typeof(RectTransform));
+        var areaRT = (RectTransform)areaGO.transform;
+        areaRT.SetParent(sbRT, false);
+        areaRT.anchorMin = Vector2.zero;
+        areaRT.anchorMax = Vector2.one;
+        areaRT.offsetMin = Vector2.zero;
+        areaRT.offsetMax = Vector2.zero;
+
+        var handleGO = new GameObject("Handle", typeof(RectTransform), typeof(Image));
+        var handleRT = (RectTransform)handleGO.transform;
+        handleRT.SetParent(areaRT, false);
+        handleRT.offsetMin = Vector2.zero;
+        handleRT.offsetMax = Vector2.zero;
+        var handleImg = handleGO.GetComponent<Image>();
+        handleImg.color = new Color(1f, 1f, 1f, 0.45f);
+
+        var sb = sbGO.GetComponent<Scrollbar>();
+        sb.handleRect = handleRT;
+        sb.targetGraphic = handleImg;
+        sb.direction = Scrollbar.Direction.BottomToTop;
+
+        // 4) ScrollRect 설정
+        keyScrollRect = viewGO.GetComponent<ScrollRect>();
+        keyScrollRect.content = content;
+        keyScrollRect.viewport = viewRT;
+        keyScrollRect.horizontal = false;
+        keyScrollRect.vertical = true;
+        keyScrollRect.movementType = ScrollRect.MovementType.Clamped;
+        keyScrollRect.scrollSensitivity = 30f;
+        keyScrollRect.verticalScrollbar = sb;
+        keyScrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide; // 넘칠 때만 표시
+    }
+
+    /// <summary>레이아웃 갱신 후 키 목록을 맨 아래로 스크롤 (새로 추가한 키가 보이도록)</summary>
+    private System.Collections.IEnumerator ScrollKeyListToBottom()
+    {
+        yield return null;
+        if (keyScrollRect != null)
+        {
+            Canvas.ForceUpdateCanvases();
+            keyScrollRect.verticalNormalizedPosition = 0f;
+        }
+    }
+
+    private bool IsKeybindLimitReached()
+    {
+        return maxKeybinds > 0 && KeybindManager.Instance != null
+            && KeybindManager.Instance.BoundKeys.Count >= maxKeybinds;
+    }
+
     private void OnAddKeyClicked()
     {
         if (isListeningForKey) return;
+        if (IsKeybindLimitReached())
+        {
+            UpdateKeybindStatus($"Up to {maxKeybinds} keys can be bound.");
+            return;
+        }
         isListeningForKey = true;
         UpdateKeybindStatus("Press a key to bind... (ESC to cancel)");
     }
@@ -393,6 +653,7 @@ public class UIManager : MonoBehaviour
         {
             KeybindManager.Instance.ResetToDefaults();
             UpdateKeybindStatus("Reset to default keys.");
+            if (keyScrollRect != null) keyScrollRect.verticalNormalizedPosition = 1f;
         }
     }
 
@@ -500,10 +761,18 @@ public class UIManager : MonoBehaviour
 
         if (KeybindManager.Instance != null)
         {
+            if (IsKeybindLimitReached())
+            {
+                isListeningForKey = false;
+                UpdateKeybindStatus($"Up to {maxKeybinds} keys can be bound.");
+                return;
+            }
+
             bool added = KeybindManager.Instance.AddKey(k);
             if (added)
             {
                 UpdateKeybindStatus($"'{KeybindManager.GetKeyDisplayName(k)}' registered.");
+                StartCoroutine(ScrollKeyListToBottom());
             }
             else
             {
@@ -517,6 +786,7 @@ public class UIManager : MonoBehaviour
 
     public void ShowTitle()
     {
+        ClearOverlayMemory();
         if (titlePanel != null) titlePanel.SetActive(true);
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (hudPanel != null) hudPanel.SetActive(false);
@@ -535,6 +805,7 @@ public class UIManager : MonoBehaviour
 
     void ShowHUD()
     {
+        ClearOverlayMemory();
         if (titlePanel != null) titlePanel.SetActive(false);
         if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (hudPanel != null) hudPanel.SetActive(true);
@@ -548,6 +819,7 @@ public class UIManager : MonoBehaviour
     void ShowGameOver()
     {
         gameOverTime = Time.unscaledTime;
+        ClearOverlayMemory();
         if (hudPanel != null) hudPanel.SetActive(false);
         if (gameOverPanel != null) gameOverPanel.SetActive(true);
         if (optionsPanel != null) optionsPanel.SetActive(false);

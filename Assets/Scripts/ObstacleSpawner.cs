@@ -18,6 +18,9 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("회전 톱니바퀴(Saw) 장애물 프리팹 (미할당 시 자동 탐색)")]
     [SerializeField] private GameObject sawPrefab;
 
+    [Tooltip("공중 작은 회전 가시 전용 프리팹 (기존 빨간 삼각 가시, 미할당 시 자동 탐색)")]
+    [SerializeField] private GameObject spinningSpikePrefab;
+
     private GameManager gm;
     private float spawnTimer;
 
@@ -59,6 +62,14 @@ public class ObstacleSpawner : MonoBehaviour
         {
 #if UNITY_EDITOR
             sawPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/SawPrefab.prefab");
+#endif
+        }
+
+        // spinningSpikePrefab 미할당 시 자동 로드
+        if (spinningSpikePrefab == null)
+        {
+#if UNITY_EDITOR
+            spinningSpikePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/SpinningSpikePrefab.prefab");
 #endif
         }
     }
@@ -124,6 +135,7 @@ public class ObstacleSpawner : MonoBehaviour
     }
 
     private GameObject BigSpikePrefabToUse => bigSpikePrefab != null ? bigSpikePrefab : obstaclePrefab;
+    private GameObject SpinningSpikePrefabToUse => spinningSpikePrefab != null ? spinningSpikePrefab : obstaclePrefab;
 
     /// <summary>
     /// [타입 1] 바닥/천장 큰 가시: 35% 확률로 2연속 스폰하여 밀도 증가
@@ -240,7 +252,8 @@ public class ObstacleSpawner : MonoBehaviour
     /// </summary>
     float SpawnSmallSpinningSpike(DifficultyConfig.TierData tier)
     {
-        GameObject targetPrefab = BigSpikePrefabToUse;
+        // 바닥/천장 큰 가시(기둥형)와 분리: 기존 빨간 삼각 가시 + 삼각 히트박스 프리팹 사용
+        GameObject targetPrefab = SpinningSpikePrefabToUse;
         if (targetPrefab == null) return 0f;
 
         float[] yPositions = new float[] { 0f, 1.3f, -1.3f, 2.0f, -2.0f };
