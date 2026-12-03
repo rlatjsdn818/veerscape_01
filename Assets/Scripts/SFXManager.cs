@@ -103,6 +103,16 @@ public class SFXManager : MonoBehaviour
         audioSource.PlayOneShot(clickClip, 0.2f * sfxVolume);
     }
 
+    /// <summary>쉴드가 장애물을 막고 깨뜨릴 때</summary>
+    public void PlayShieldBreak()
+    {
+        if (audioSource == null) return;
+        var clip = deathClip != null ? deathClip : bounceClip;
+        if (clip == null) return;
+        audioSource.pitch = Random.Range(1.35f, 1.5f);
+        audioSource.PlayOneShot(clip, 0.5f * sfxVolume);
+    }
+
     public void PlayShardCollect()
     {
         if (audioSource == null) return;

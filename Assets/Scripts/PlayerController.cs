@@ -74,10 +74,12 @@ public class PlayerController : MonoBehaviour
     private GameManager gm;
     private float playStartTime;
     private SpriteRenderer[] spriteRenderers;
+    private PlayerShield shield;
 
     void Awake()
     {
         spriteRenderers = GetComponentsInChildren<SpriteRenderer>(true);
+        shield = GetComponent<PlayerShield>();
     }
 
     void Start()
@@ -312,6 +314,8 @@ public class PlayerController : MonoBehaviour
         var killZone = other.GetComponent<ObstacleKillZone>();
         if (killZone != null && !gm.IsInvincible)
         {
+            // 쉴드가 있으면 죽지 않고 장애물을 깨뜨림
+            if (shield != null && shield.TryAbsorb(other)) return;
             Die();
         }
     }

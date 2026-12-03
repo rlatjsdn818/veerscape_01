@@ -2347,6 +2347,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1153371299014626477, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 536358273}
+    - targetCorrespondingSourceObject: {fileID: 1153371299014626477, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 536358274}
   m_SourcePrefab: {fileID: 100100000, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
 --- !u!1 &536358271 stripped
 GameObject:
@@ -2371,6 +2374,32 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSkinApplier
   targetRenderer: {fileID: 536358272}
+--- !u!114 &536358274
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 536358271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fd31517952b21840bc46ca92155f57c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerShield
+  glowColor: {r: 1, g: 0.85, b: 0.25, a: 1}
+  glowSize: 2
+  sizePerShield: 0.18
+  baseAlpha: 0.45
+  alphaPerShield: 0.18
+  pulseSpeed: 5
+  pulseAmount: 0.1
+  graceTime: 0.3
+  hitStopDuration: 0.06
+  shakeIntensity: 0.2
+  shakeDuration: 0.22
+  shatterGrid: 3
+  shatterSpeed: 7
+  shatterLifetime: 0.7
 --- !u!1 &536581465
 GameObject:
   m_ObjectHideFlags: 0
@@ -3224,8 +3253,11 @@ MonoBehaviour:
   coinFormat: SHARDS  {0}
   confirmFormat: BUY? {0}
   notEnoughText: NOT ENOUGH
+  itemFormat: '{0}/{1}  |  {2}'
+  itemFullFormat: '{0}/{1}  MAX'
   ballTabLabel: BALL
   trailTabLabel: TRAIL
+  itemTabLabel: ITEM
   tabSize: {x: 220, y: 70}
 --- !u!114 &716149014
 MonoBehaviour:
@@ -5871,10 +5903,10 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0, g: 0, b: 0, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 437431354d13c9e4891522cb4ff9fc2a, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
-  m_FlipY: 0
+  m_FlipY: 1
   m_DrawMode: 0
   m_Size: {x: 1, y: 1}
   m_AdaptiveModeThreshold: 0.5
@@ -5892,7 +5924,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 4.78, z: 0}
-  m_LocalScale: {x: 21.734375, y: 1, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -6798,8 +6830,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 7482667652216324306, guid: 311925a002f4447b3a28927169b83ea6, type: 3}
-  m_Color: {r: 0, g: 0, b: 0, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 437431354d13c9e4891522cb4ff9fc2a, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -6819,7 +6851,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -4.64, z: 0}
-  m_LocalScale: {x: 21.734375, y: 1, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}

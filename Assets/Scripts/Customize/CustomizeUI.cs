@@ -5,7 +5,7 @@ using TMPro;
 
 /// <summary>
 /// 인스펙터 바인딩 기반 플레이어 커스터마이즈 창.
-/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일). 탭 버튼은 런타임에 자동 생성됩니다.
+/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일) / ITEM (소모형 아이템). 탭 버튼은 런타임에 자동 생성됩니다.
 /// - slotTemplate(씬 안의 PlayerSkinSlot)을 항목 개수만큼 복제해서 목록 생성
 ///   (템플릿 자신은 첫 칸으로 사용, 키바인딩 UI와 같은 방식)
 /// - 슬롯 클릭 시 선택 저장 → 플레이어에 즉시 반영
@@ -41,19 +41,25 @@ public class CustomizeUI : MonoBehaviour
     public string confirmFormat = "BUY? {0}";
     [Tooltip("코인 부족 문구")]
     public string notEnoughText = "NOT ENOUGH";
+    [Tooltip("아이템 칸 문구 ({0} = 보유 수, {1} = 최대, {2} = 가격)")]
+    public string itemFormat = "{0}/{1}  |  {2}";
+    [Tooltip("아이템 최대 보유 시 문구 ({0} = 보유 수, {1} = 최대)")]
+    public string itemFullFormat = "{0}/{1}  MAX";
 
     [Header("Tabs (자동 생성)")]
     public string ballTabLabel = "BALL";
     public string trailTabLabel = "TRAIL";
+    public string itemTabLabel = "ITEM";
     public Vector2 tabSize = new Vector2(220f, 70f);
 
-    private enum Tab { Ball, Trail }
+    private enum Tab { Ball, Trail, Item }
+    private const string ShieldItemId = "shield";
     private Tab currentTab = Tab.Ball;
 
     private readonly List<PlayerSkinSlot> slots = new List<PlayerSkinSlot>();
     private PlayerSkinManager subscribed;
 
-    private Button ballTabButton, trailTabButton;
+    private Button ballTabButton, trailTabButton, itemTabButton;
 
     // 구매 확인 대기 중인 항목 / 코인 부족 표시 중인 항목
     private string pendingBuyId;
@@ -71,6 +77,7 @@ public class CustomizeUI : MonoBehaviour
         TrailStyleManager.OnStyleChanged += HandleTrailChanged;
         Wallet.OnChanged += HandleWalletChanged;
         Shop.OnOwnershipChanged += HandleOwnershipChanged;
+        ShieldInventory.OnChanged += HandleShieldChanged;
 
         // 보유하지 않은 항목을 장착 중이면 기본(첫 번째)으로 되돌림
         EnsureEquippedOwned();
@@ -94,6 +101,7 @@ public class CustomizeUI : MonoBehaviour
         TrailStyleManager.OnStyleChanged -= HandleTrailChanged;
         Wallet.OnChanged -= HandleWalletChanged;
         Shop.OnOwnershipChanged -= HandleOwnershipChanged;
+        ShieldInventory.OnChanged -= HandleShieldChanged;
         var gm = GameManager.Instance;
         if (gm != null) gm.OnGameStart -= Close;
     }
@@ -120,6 +128,7 @@ public class CustomizeUI : MonoBehaviour
 
     public void ShowBallTab() => SwitchTab(Tab.Ball);
     public void ShowTrailTab() => SwitchTab(Tab.Trail);
+    public void ShowItemTab() => SwitchTab(Tab.Item);
 
     private void SwitchTab(Tab tab)
     {
@@ -153,9 +162,12 @@ public class CustomizeUI : MonoBehaviour
             new Vector2(left + tabSize.x * 0.5f, oldTop - tabSize.y * 0.5f));
         trailTabButton = CreateTabButton("TrailTab", trailTabLabel, listRT, styleSource,
             new Vector2(left + tabSize.x * 1.5f + gap, oldTop - tabSize.y * 0.5f));
+        itemTabButton = CreateTabButton("ItemTab", itemTabLabel, listRT, styleSource,
+            new Vector2(left + tabSize.x * 2.5f + gap * 2f, oldTop - tabSize.y * 0.5f));
 
         ballTabButton.onClick.AddListener(ShowBallTab);
         trailTabButton.onClick.AddListener(ShowTrailTab);
+        itemTabButton.onClick.AddListener(ShowItemTab);
         UpdateTabVisuals();
     }
 
@@ -206,6 +218,7 @@ public class CustomizeUI : MonoBehaviour
     {
         StyleTab(ballTabButton, currentTab == Tab.Ball);
         StyleTab(trailTabButton, currentTab == Tab.Trail);
+        StyleTab(itemTabButton, currentTab == Tab.Item);
     }
 
     private static void StyleTab(Button btn, bool active)
@@ -236,6 +249,7 @@ public class CustomizeUI : MonoBehaviour
         slots.Clear();
 
         if (currentTab == Tab.Trail) BuildTrailList();
+        else if (currentTab == Tab.Item) BuildItemList();
         else BuildSkinList();
 
         UpdateTabVisuals();
@@ -283,6 +297,51 @@ public class CustomizeUI : MonoBehaviour
             slots.Add(slot);
         }
     }
+
+    private void BuildItemList()
+    {
+        // 지금은 쉴드 하나뿐 (템플릿 자신을 사용)
+        slotTemplate.gameObject.SetActive(true);
+        slotTemplate.Setup(ShieldItemId, ShieldVisual.IconSprite, OnItemSlotClicked);
+        slots.Add(slotTemplate);
+    }
+
+    /// <summary>
+    /// 소모형 아이템: 첫 클릭 = 구매 확인, 같은 칸 두 번째 클릭 = 구매 (최대 개수까지 반복 구매 가능)
+    /// </summary>
+    private void OnItemSlotClicked(string id)
+    {
+        if (id != ShieldItemId) return;
+        if (ShieldInventory.IsFull)
+        {
+            pendingBuyId = notEnoughId = null;
+            RefreshSelection();
+            return;
+        }
+
+        if (pendingBuyId != id)
+        {
+            pendingBuyId = id;
+            notEnoughId = null;
+            RefreshSelection();
+            return;
+        }
+
+        pendingBuyId = null;
+        int price = shopData != null ? shopData.shieldPrice : 0;
+        if (ShieldInventory.TryBuy(price))
+        {
+            notEnoughId = null;
+            if (SFXManager.Instance != null) SFXManager.Instance.PlayShardCollect();
+        }
+        else
+        {
+            notEnoughId = id;
+        }
+        RefreshSelection();
+    }
+
+    private void HandleShieldChanged(int count) => RefreshSelection();
 
     /// <summary>보유 코인 텍스트가 연결되어 있지 않으면 창 오른쪽 위에 자동 생성</summary>
     private TMP_Text CreateCoinText()
@@ -384,7 +443,11 @@ public class CustomizeUI : MonoBehaviour
     {
         var mgr = PlayerSkinManager.Instance;
 
-        foreach (var slot in slots)
+        if (currentTab == Tab.Item)
+        {
+            RefreshItemSlots();
+        }
+        else foreach (var slot in slots)
         {
             if (slot == null) continue;
             bool selected = currentTab == Tab.Trail
@@ -405,11 +468,30 @@ public class CustomizeUI : MonoBehaviour
 
         if (previewImage != null)
         {
-            if (currentTab == Tab.Trail)
+            if (currentTab == Tab.Item)
+                previewImage.sprite = ShieldVisual.IconSprite;
+            else if (currentTab == Tab.Trail)
                 previewImage.sprite = TrailAssets.GetPreview(TrailStyleManager.CurrentId);
             else if (mgr != null)
                 previewImage.sprite = mgr.CurrentSprite;
             previewImage.preserveAspect = true;
+        }
+    }
+
+    private void RefreshItemSlots()
+    {
+        int count = ShieldInventory.Count;
+        int price = shopData != null ? shopData.shieldPrice : 0;
+        foreach (var slot in slots)
+        {
+            if (slot == null) continue;
+            slot.SetSelected(false);
+            string text;
+            if (slot.SkinId == notEnoughId) text = notEnoughText;
+            else if (slot.SkinId == pendingBuyId) text = string.Format(confirmFormat, price);
+            else if (count >= ShieldInventory.Max) text = string.Format(itemFullFormat, count, ShieldInventory.Max);
+            else text = string.Format(itemFormat, count, ShieldInventory.Max, price);
+            slot.SetItemState(count == 0, text);
         }
     }
 }

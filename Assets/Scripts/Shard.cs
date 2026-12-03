@@ -20,12 +20,20 @@ public class Shard : MonoBehaviour
     [Tooltip("상하 부유 주기 속도")]
     public float floatFrequency = 3.5f;
 
+    [Header("Pickup")]
+    [Tooltip("플레이어 중심과 샤드 중심 사이 거리가 이 값 이하면 획득 (콜라이더보다 넉넉한 판정)")]
+    public float pickupRadius = 0.9f;
+
     [Header("Obstacle Clearance")]
     [Tooltip("이 반경 안에 장애물(히트박스/니어미스 영역)이 있으면 화면에 들어오기 전에 제거")]
     public float obstacleClearance = 0.6f;
 
     private static readonly Collider2D[] overlapBuffer = new Collider2D[16];
     private static readonly ContactFilter2D AllCollidersFilter = ContactFilter2D.noFilter; // 트리거 포함
+
+    private static PlayerController player;
+    private Vector3 lastPlayerPos;
+    private bool hasLastPlayerPos;
 
     private float startY;
     private float floatPhase;
@@ -56,11 +64,36 @@ public class Shard : MonoBehaviour
         float newY = startY + Mathf.Sin(Time.time * floatFrequency + floatPhase) * floatAmplitude;
         transform.position = new Vector3(transform.position.x, newY, transform.position.z);
 
-        // 3. 카메라 왼쪽으로 지나가면 자동 정리
+        // 3. 넉넉한 거리 판정 (회전하는 삼각형 콜라이더 모서리 사이로 빠져나가거나, 빠른 이동으로 지나치는 경우 보완)
+        if (CheckPickup()) return;
+
+        // 4. 카메라 왼쪽으로 지나가면 자동 정리
         if (Camera.main != null && transform.position.x < Camera.main.transform.position.x - 15f)
         {
             Destroy(gameObject);
         }
+    }
+
+    private bool CheckPickup()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.CurrentState != GameManager.GameState.Playing) { hasLastPlayerPos = false; return false; }
+        if (player == null) player = FindAnyObjectByType<PlayerController>();
+        if (player == null || player.IsEntering) { hasLastPlayerPos = false; return false; }
+
+        Vector3 p = player.transform.position;
+        Vector3 from = hasLastPlayerPos ? lastPlayerPos : p;
+        lastPlayerPos = p;
+        hasLastPlayerPos = true;
+
+        // 이번 프레임 플레이어 이동 구간(선분)과 샤드 사이 최단 거리
+        Vector2 a = from, b = p, c = transform.position;
+        Vector2 ab = b - a;
+        float t = ab.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector2.Dot(c - a, ab) / ab.sqrMagnitude) : 0f;
+        if ((a + ab * t - c).sqrMagnitude > pickupRadius * pickupRadius) return false;
+
+        Collect();
+        return true;
     }
 
     private bool IsOffscreenAhead()
@@ -89,8 +122,7 @@ public class Shard : MonoBehaviour
         if (isCollected) return;
 
         // 플레이어 접촉 감지
-        var player = other.GetComponent<PlayerController>();
-        if (player != null || other.CompareTag("Player"))
+        if (other.GetComponent<PlayerController>() != null || other.CompareTag("Player"))
         {
             Collect();
         }

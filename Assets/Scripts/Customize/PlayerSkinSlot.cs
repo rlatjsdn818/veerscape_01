@@ -57,6 +57,18 @@ public class PlayerSkinSlot : MonoBehaviour
         if (icon != null) icon.color = locked ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
     }
 
+    /// <summary>
+    /// 소모형 아이템 칸 표시. 문구는 항상 보이고, dim 이면 아이콘을 흐리게.
+    /// </summary>
+    public void SetItemState(bool dim, string text)
+    {
+        if (priceText == null) priceText = CreatePriceText();
+        if (lockedOverlay != null) lockedOverlay.SetActive(false);
+        priceText.gameObject.SetActive(true);
+        priceText.text = text;
+        if (icon != null) icon.color = dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+    }
+
     /// <summary>가격 텍스트가 연결되어 있지 않으면 슬롯 아래쪽에 자동 생성</summary>
     private TMP_Text CreatePriceText()
     {
