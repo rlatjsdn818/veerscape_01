@@ -20,6 +20,13 @@ public class Shard : MonoBehaviour
     [Tooltip("상하 부유 주기 속도")]
     public float floatFrequency = 3.5f;
 
+    [Header("Obstacle Clearance")]
+    [Tooltip("이 반경 안에 장애물(히트박스/니어미스 영역)이 있으면 화면에 들어오기 전에 제거")]
+    public float obstacleClearance = 0.6f;
+
+    private static readonly Collider2D[] overlapBuffer = new Collider2D[16];
+    private static readonly ContactFilter2D AllCollidersFilter = ContactFilter2D.noFilter; // 트리거 포함
+
     private float startY;
     private float floatPhase;
     private bool isCollected = false;
@@ -35,6 +42,13 @@ public class Shard : MonoBehaviour
     {
         if (isCollected) return;
 
+        // 0. 화면 밖(오른쪽)에 있는 동안 장애물과 겹치면 조용히 제거 (화면 안에서는 사라지지 않음)
+        if (IsOffscreenAhead() && OverlapsObstacle())
+        {
+            Destroy(gameObject);
+            return;
+        }
+
         // 1. 반짝이며 천천히 회전
         transform.Rotate(0f, 0f, rotateSpeed * Time.deltaTime);
 
@@ -47,6 +61,27 @@ public class Shard : MonoBehaviour
         {
             Destroy(gameObject);
         }
+    }
+
+    private bool IsOffscreenAhead()
+    {
+        var cam = Camera.main;
+        if (cam == null || !cam.orthographic) return false;
+        float halfWidth = cam.orthographicSize * cam.aspect;
+        return transform.position.x > cam.transform.position.x + halfWidth + 1f;
+    }
+
+    private bool OverlapsObstacle()
+    {
+        int count = Physics2D.OverlapCircle(transform.position, obstacleClearance, AllCollidersFilter, overlapBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            var col = overlapBuffer[i];
+            if (col == null || col.transform.IsChildOf(transform)) continue;
+            if (col.GetComponentInParent<Obstacle>() != null || col.GetComponentInParent<ObstacleKillZone>() != null)
+                return true;
+        }
+        return false;
     }
 
     void OnTriggerEnter2D(Collider2D other)

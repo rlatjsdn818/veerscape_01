@@ -58,7 +58,8 @@ public class GameManager : MonoBehaviour
 
     // ── 샤드(코인) ──
     public int ShardsCollected { get; private set; }
-    public int TotalShards { get; private set; }
+    /// <summary>영구 보유 샤드(코인) = Wallet.Balance</summary>
+    public int TotalShards => Wallet.Balance;
 
     private string currentZoneName = "";
 
@@ -72,11 +73,18 @@ public class GameManager : MonoBehaviour
         DifficultyConfig.SetProfile(difficultyProfile);
         Time.timeScale = 1f;
         BestDistance = PlayerPrefs.GetFloat("VeerscapeBest", 0f);
-        TotalShards = PlayerPrefs.GetInt("VeerscapeShards", 0);
     }
 
     void Update()
     {
+#if UNITY_EDITOR || DEBUG
+        // [F9] 테스트용: 샤드(코인) +100
+        if (Input.GetKeyDown(KeyCode.F9))
+        {
+            Wallet.Add(100);
+            Debug.Log($"[GameManager] (F9) Shards +100 → {Wallet.Balance}");
+        }
+#endif
         if (CurrentState != GameState.Playing) return;
 
         // 플레이어 화면 밖 등장 연출 중에는 이동 거리 증가 및 스크롤 속도를 0으로 유지 (배경 완전 정지)
@@ -324,8 +332,7 @@ public class GameManager : MonoBehaviour
     public void CollectShard(int amount = 1)
     {
         ShardsCollected += amount;
-        TotalShards += amount;
-        PlayerPrefs.SetInt("VeerscapeShards", TotalShards);
+        Wallet.Add(amount);
         OnShardCollected?.Invoke(ShardsCollected);
     }
 

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 /// <summary>
 /// 커스터마이즈 창의 스킨 한 칸.
@@ -13,6 +14,12 @@ public class PlayerSkinSlot : MonoBehaviour
     public Image icon;
     [Tooltip("선택됨 표시 (테두리/체크 등, 선택사항)")]
     public GameObject selectedMark;
+
+    [Header("Shop (Optional)")]
+    [Tooltip("가격 / 구매 확인 문구 텍스트")]
+    public TMP_Text priceText;
+    [Tooltip("잠김 표시 (어둡게 덮는 이미지 등)")]
+    public GameObject lockedOverlay;
 
     public string SkinId { get; private set; }
 
@@ -33,6 +40,50 @@ public class PlayerSkinSlot : MonoBehaviour
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => onClick?.Invoke(SkinId));
         }
+    }
+
+    /// <summary>
+    /// 상점 상태 표시. message 가 비어 있으면 가격을 표시합니다.
+    /// </summary>
+    public void SetShopState(bool locked, int price, string message)
+    {
+        if (priceText == null && locked) priceText = CreatePriceText();
+        if (lockedOverlay != null) lockedOverlay.SetActive(locked);
+        if (priceText != null)
+        {
+            priceText.gameObject.SetActive(locked);
+            priceText.text = string.IsNullOrEmpty(message) ? price.ToString() : message;
+        }
+        if (icon != null) icon.color = locked ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+    }
+
+    /// <summary>가격 텍스트가 연결되어 있지 않으면 슬롯 아래쪽에 자동 생성</summary>
+    private TMP_Text CreatePriceText()
+    {
+        var go = new GameObject("PriceText", typeof(RectTransform));
+        go.layer = gameObject.layer;
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(transform, false);
+        rt.anchorMin = new Vector2(0f, 0f);
+        rt.anchorMax = new Vector2(1f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.sizeDelta = new Vector2(0f, 48f);
+        rt.anchoredPosition = new Vector2(0f, 8f);
+
+        var tmp = go.AddComponent<TextMeshProUGUI>();
+        var fontSource = GetComponentInParent<Canvas>(true) != null
+            ? GetComponentInParent<Canvas>(true).GetComponentInChildren<TMP_Text>(true) : null;
+        if (fontSource != null && fontSource != tmp) tmp.font = fontSource.font;
+        tmp.fontSize = 30;
+        tmp.enableAutoSizing = true;   // 긴 문구(NOT ENOUGH 등)는 칸에 맞게 축소
+        tmp.fontSizeMin = 14;
+        tmp.fontSizeMax = 30;
+        tmp.margin = new Vector4(8f, 0f, 8f, 0f);
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.color = new Color(0.2f, 0.2f, 0.2f, 1f);
+        tmp.raycastTarget = false;
+        return tmp;
     }
 
     public void SetSelected(bool selected)

@@ -2,33 +2,36 @@ using UnityEngine;
 using System.Collections.Generic;
 
 /// <summary>
-/// 맵 곳곳에 빛나는 노란색 샤드(코인) 패턴을 동적으로 생성하는 스포너:
-/// 1. 아크(Arc) 패턴: 플레이어의 바운스 궤적을 안내하는 포물선형 샤드 무리 (3~5개)
-/// 2. 직선 스트림(Line) 패턴: 안전한 중앙 통로를 지나는 수평 샤드 라인 (3~5개)
-/// 3. 리스크-리턴(Risk) 패턴: 가시 위쪽 등 아슬아슬한 위치에 놓이는 고가치 보너스 샤드
+/// 노란색 샤드(코인)를 공중 이곳저곳에 하나씩 무작위로 배치하는 스포너.
+/// (장애물과 겹친 샤드는 Shard 가 화면에 들어오기 전에 스스로 제거)
 /// </summary>
 public class ShardSpawner : MonoBehaviour
 {
     [Header("Prefab Reference")]
-    [Tooltip("생성할 샤드(코인) 프리팹 (미할당 시 자동 탐색)")]
+    [Tooltip("생성할 샤드(코인) 프리팹")]
     [SerializeField] private GameObject shardPrefab;
 
     [Header("Spawn Settings")]
-    [Tooltip("샤드 패턴 스폰 간격 (초)")]
-    public float minSpawnInterval = 1.8f;
-    public float maxSpawnInterval = 3.2f;
+    [Tooltip("샤드 생성 간격 (초)")]
+    public float minSpawnInterval = 0.6f;
+    public float maxSpawnInterval = 1.4f;
 
-    [Tooltip("샤드 패턴 스폰 확률 (0.0 ~ 1.0)")]
+    [Tooltip("샤드 생성 확률 (0.0 ~ 1.0)")]
     [Range(0f, 1f)]
     public float spawnChance = 0.85f;
 
+    [Header("Area")]
+    [Tooltip("샤드가 놓일 높이 범위")]
+    public float minY = -3.4f;
+    public float maxY = 3.4f;
+    [Tooltip("화면 오른쪽 밖 생성 위치 (카메라 기준 X)")]
+    public float spawnAheadX = 22f;
+    [Tooltip("생성 X 위치 무작위 흔들림")]
+    public float spawnJitterX = 2f;
+
     private float spawnTimer;
     private GameManager gm;
-    private List<GameObject> activeShards = new List<GameObject>();
-
-    private float SPAWN_X => Camera.main != null ? Camera.main.transform.position.x + 22f : 20f;
-    private const float TOP_BOUND = 3.6f;
-    private const float BOTTOM_BOUND = -3.6f;
+    private readonly List<GameObject> activeShards = new List<GameObject>();
 
     void Start()
     {
@@ -37,13 +40,6 @@ public class ShardSpawner : MonoBehaviour
         {
             gm.OnGameStart += ResetShards;
             gm.OnGameOver += ResetShards;
-        }
-
-        if (shardPrefab == null)
-        {
-#if UNITY_EDITOR
-            shardPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/ShardPrefab.prefab");
-#endif
         }
 
         spawnTimer = Random.Range(minSpawnInterval, maxSpawnInterval);
@@ -67,82 +63,20 @@ public class ShardSpawner : MonoBehaviour
         {
             if (Random.value <= spawnChance && shardPrefab != null)
             {
-                SpawnRandomPattern();
+                SpawnSingle();
             }
             spawnTimer = Random.Range(minSpawnInterval, maxSpawnInterval);
         }
     }
 
-    void SpawnRandomPattern()
+    /// <summary>무작위 높이에 샤드 하나</summary>
+    void SpawnSingle()
     {
-        int patternType = Random.Range(0, 3);
-        switch (patternType)
-        {
-            case 0:
-                SpawnArcPattern();
-                break;
-            case 1:
-                SpawnLinePattern();
-                break;
-            case 2:
-                SpawnHighRiskCluster();
-                break;
-        }
-    }
-
-    /// <summary>
-    /// 포물선형(아크) 바운스 유도 샤드 라인 (3~5개)
-    /// </summary>
-    void SpawnArcPattern()
-    {
-        int count = Random.Range(3, 6);
-        bool goingUp = Random.value > 0.5f;
-        float startY = goingUp ? BOTTOM_BOUND + 0.8f : TOP_BOUND - 0.8f;
-        float endY = goingUp ? TOP_BOUND - 0.8f : BOTTOM_BOUND + 0.8f;
-        float spacingX = 1.6f;
-
-        for (int i = 0; i < count; i++)
-        {
-            float t = (float)i / (count - 1);
-            // 부드러운 사인 곡선 보간
-            float y = Mathf.Lerp(startY, endY, Mathf.Sin(t * Mathf.PI * 0.5f));
-            CreateShard(SPAWN_X + i * spacingX, y);
-        }
-    }
-
-    /// <summary>
-    /// 수평 직선 샤드 스트림 (3~5개)
-    /// </summary>
-    void SpawnLinePattern()
-    {
-        int count = Random.Range(3, 6);
-        float[] yCandidates = new float[] { -1.6f, 0f, 1.6f };
-        float y = yCandidates[Random.Range(0, yCandidates.Length)];
-        float spacingX = 1.4f;
-
-        for (int i = 0; i < count; i++)
-        {
-            CreateShard(SPAWN_X + i * spacingX, y);
-        }
-    }
-
-    /// <summary>
-    /// 고위험 보너스 샤드 (상단이나 하단 위험 구역에 단독 또는 2개 배치)
-    /// </summary>
-    void SpawnHighRiskCluster()
-    {
-        float y = Random.value > 0.5f ? TOP_BOUND - 0.4f : BOTTOM_BOUND + 0.4f;
-        CreateShard(SPAWN_X, y);
-        if (Random.value < 0.5f)
-        {
-            CreateShard(SPAWN_X + 1.2f, y);
-        }
-    }
-
-    void CreateShard(float x, float y)
-    {
-        if (shardPrefab == null) return;
+        float camX = Camera.main != null ? Camera.main.transform.position.x : 0f;
+        float x = camX + spawnAheadX + Random.Range(0f, spawnJitterX);
+        float y = Random.Range(minY, maxY);
         GameObject shard = Instantiate(shardPrefab, new Vector3(x, y, 0f), Quaternion.identity);
+        activeShards.RemoveAll(s => s == null); // 먹었거나 지나간 샤드 정리
         activeShards.Add(shard);
     }
 
@@ -150,10 +84,7 @@ public class ShardSpawner : MonoBehaviour
     {
         for (int i = activeShards.Count - 1; i >= 0; i--)
         {
-            if (activeShards[i] != null)
-            {
-                Destroy(activeShards[i]);
-            }
+            if (activeShards[i] != null) Destroy(activeShards[i]);
         }
         activeShards.Clear();
         spawnTimer = Random.Range(minSpawnInterval, maxSpawnInterval);

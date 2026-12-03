@@ -30,6 +30,18 @@ public class CustomizeUI : MonoBehaviour
     [Tooltip("현재 선택된 공 / 트레일 미리보기 Image")]
     public Image previewImage;
 
+    [Header("Shop")]
+    [Tooltip("가격 데이터 (없으면 전부 무료)")]
+    public ShopData shopData;
+    [Tooltip("보유 샤드(코인) 표시 텍스트")]
+    public TMP_Text coinText;
+    [Tooltip("보유 코인 표시 형식 ({0} = 개수)")]
+    public string coinFormat = "SHARDS  {0}";
+    [Tooltip("구매 확인 문구 ({0} = 가격)")]
+    public string confirmFormat = "BUY? {0}";
+    [Tooltip("코인 부족 문구")]
+    public string notEnoughText = "NOT ENOUGH";
+
     [Header("Tabs (자동 생성)")]
     public string ballTabLabel = "BALL";
     public string trailTabLabel = "TRAIL";
@@ -42,6 +54,10 @@ public class CustomizeUI : MonoBehaviour
     private PlayerSkinManager subscribed;
 
     private Button ballTabButton, trailTabButton;
+
+    // 구매 확인 대기 중인 항목 / 코인 부족 표시 중인 항목
+    private string pendingBuyId;
+    private string notEnoughId;
     private ScrollRect listScroll;
     private TMP_FontAsset uiFont;
 
@@ -53,6 +69,11 @@ public class CustomizeUI : MonoBehaviour
         subscribed = PlayerSkinManager.Instance;
         if (subscribed != null) subscribed.OnSkinChanged += HandleSkinChanged;
         TrailStyleManager.OnStyleChanged += HandleTrailChanged;
+        Wallet.OnChanged += HandleWalletChanged;
+        Shop.OnOwnershipChanged += HandleOwnershipChanged;
+
+        // 보유하지 않은 항목을 장착 중이면 기본(첫 번째)으로 되돌림
+        EnsureEquippedOwned();
 
         var gm = GameManager.Instance;
         if (gm != null) gm.OnGameStart += Close;
@@ -60,6 +81,7 @@ public class CustomizeUI : MonoBehaviour
         if (slotContainer != null) listScroll = slotContainer.GetComponentInParent<ScrollRect>(true);
         uiFont = FindUIFont();
         CreateTabs();
+        if (coinText == null) coinText = CreateCoinText();
 
         BuildList();
 
@@ -70,6 +92,8 @@ public class CustomizeUI : MonoBehaviour
     {
         if (subscribed != null) subscribed.OnSkinChanged -= HandleSkinChanged;
         TrailStyleManager.OnStyleChanged -= HandleTrailChanged;
+        Wallet.OnChanged -= HandleWalletChanged;
+        Shop.OnOwnershipChanged -= HandleOwnershipChanged;
         var gm = GameManager.Instance;
         if (gm != null) gm.OnGameStart -= Close;
     }
@@ -80,6 +104,7 @@ public class CustomizeUI : MonoBehaviour
         // 타이틀 등 다른 패널은 숨기고 커스터마이즈 창만 표시
         if (UIManager.Instance != null) UIManager.Instance.ShowOverlay(customizePanel);
         else customizePanel.SetActive(true);
+        pendingBuyId = notEnoughId = null;
         RefreshSelection();
     }
 
@@ -100,6 +125,7 @@ public class CustomizeUI : MonoBehaviour
     {
         if (currentTab == tab) return;
         currentTab = tab;
+        pendingBuyId = notEnoughId = null;
         BuildList();
         if (listScroll != null) listScroll.verticalNormalizedPosition = 1f;
     }
@@ -258,6 +284,29 @@ public class CustomizeUI : MonoBehaviour
         }
     }
 
+    /// <summary>보유 코인 텍스트가 연결되어 있지 않으면 창 오른쪽 위에 자동 생성</summary>
+    private TMP_Text CreateCoinText()
+    {
+        if (customizePanel == null) return null;
+        var go = new GameObject("CoinText", typeof(RectTransform));
+        go.layer = customizePanel.layer;
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(customizePanel.transform, false);
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.sizeDelta = new Vector2(600f, 80f);
+        rt.anchoredPosition = new Vector2(-80f, -70f);
+
+        var tmp = go.AddComponent<TextMeshProUGUI>();
+        if (uiFont != null) tmp.font = uiFont;
+        tmp.fontSize = 48;
+        tmp.fontStyle = FontStyles.Bold;
+        tmp.alignment = TextAlignmentOptions.Right;
+        tmp.color = new Color(1f, 0.85f, 0.25f, 1f); // 샤드 노란색
+        tmp.raycastTarget = false;
+        return tmp;
+    }
+
     private TMP_FontAsset FindUIFont()
     {
         TMP_Text src = null;
@@ -268,12 +317,64 @@ public class CustomizeUI : MonoBehaviour
 
     private void OnSkinSlotClicked(string id)
     {
+        if (!HandlePurchase(ShopData.Category.Ball, id)) return;
         if (PlayerSkinManager.Instance != null) PlayerSkinManager.Instance.SelectSkin(id);
     }
 
     private void OnTrailSlotClicked(string id)
     {
+        if (!HandlePurchase(ShopData.Category.Trail, id)) return;
         TrailStyleManager.Select(id);
+    }
+
+    /// <summary>
+    /// 보유 중이면 true. 미보유면 첫 클릭 = 구매 확인, 같은 칸 두 번째 클릭 = 구매.
+    /// 구매에 성공하면 true (바로 장착).
+    /// </summary>
+    private bool HandlePurchase(ShopData.Category category, string id)
+    {
+        if (Shop.IsOwned(shopData, category, id))
+        {
+            pendingBuyId = notEnoughId = null;
+            return true;
+        }
+
+        if (pendingBuyId != id)
+        {
+            pendingBuyId = id;
+            notEnoughId = null;
+            RefreshSelection();
+            return false;
+        }
+
+        pendingBuyId = null;
+        if (Shop.TryBuy(shopData, category, id))
+        {
+            notEnoughId = null;
+            if (SFXManager.Instance != null) SFXManager.Instance.PlayShardCollect();
+            return true;
+        }
+
+        notEnoughId = id;
+        RefreshSelection();
+        return false;
+    }
+
+    private void EnsureEquippedOwned()
+    {
+        var mgr = PlayerSkinManager.Instance;
+        if (mgr != null && !Shop.IsOwned(shopData, ShopData.Category.Ball, mgr.CurrentSkinId))
+            mgr.SelectSkin(PlayerSkinDatabase.DefaultSkinId);
+        if (!Shop.IsOwned(shopData, ShopData.Category.Trail, TrailStyleManager.CurrentId))
+            TrailStyleManager.Select(TrailStyles.Default);
+    }
+
+    private void HandleWalletChanged(int balance) => RefreshSelection();
+
+    private void HandleOwnershipChanged()
+    {
+        EnsureEquippedOwned();   // 보유 초기화 시 장착도 기본으로
+        RefreshSelection();
     }
 
     private void HandleSkinChanged(string id) => RefreshSelection();
@@ -290,7 +391,17 @@ public class CustomizeUI : MonoBehaviour
                 ? TrailStyleManager.IsSelected(slot.SkinId)
                 : (mgr != null && mgr.IsSelected(slot.SkinId));
             slot.SetSelected(selected);
+
+            var category = currentTab == Tab.Trail ? ShopData.Category.Trail : ShopData.Category.Ball;
+            bool owned = Shop.IsOwned(shopData, category, slot.SkinId);
+            int price = shopData != null ? shopData.GetPrice(category, slot.SkinId) : 0;
+            string message = null;
+            if (!owned && slot.SkinId == notEnoughId) message = notEnoughText;
+            else if (!owned && slot.SkinId == pendingBuyId) message = string.Format(confirmFormat, price);
+            slot.SetShopState(!owned, price, message);
         }
+
+        if (coinText != null) coinText.text = string.Format(coinFormat, Wallet.Balance);
 
         if (previewImage != null)
         {

@@ -20,9 +20,15 @@ public class UIManager : MonoBehaviour
     public TMP_Text distanceText;
     public TMP_Text zoneChangeText;
     public TMP_Text shardCountText;
+    [Tooltip("이번 판 샤드 표시 형식 ({0} = 개수)")]
+    public string shardCountFormat = "SHARDS  {0}";
 
     [Header("Title Elements")]
     public TMP_Text bestDistanceText;
+    [Tooltip("총 보유 샤드 표시 텍스트 (메인 화면)")]
+    public TMP_Text totalShardText;
+    [Tooltip("총 보유 샤드 표시 형식 ({0} = 개수)")]
+    public string totalShardFormat = "SHARDS  {0}";
     public Button startButton;
     public Button optionsButton; // 옵션 창 열기 버튼
     public Button exitButton;    // 게임 종료 버튼
@@ -86,6 +92,7 @@ public class UIManager : MonoBehaviour
             gm.OnGameOver += ShowGameOver;
             gm.OnZoneChanged += ShowZoneChange;
             gm.OnShardCollected += UpdateShardUI;
+            Wallet.OnChanged += UpdateTotalShardUI;
         }
 
         // 바로 재시작 버튼 연결
@@ -346,6 +353,7 @@ public class UIManager : MonoBehaviour
             gm.OnGameOver -= ShowGameOver;
             gm.OnZoneChanged -= ShowZoneChange;
             gm.OnShardCollected -= UpdateShardUI;
+            Wallet.OnChanged -= UpdateTotalShardUI;
         }
 
         if (KeybindManager.HasInstance)
@@ -798,6 +806,8 @@ public class UIManager : MonoBehaviour
         else if (bestDistanceText != null)
             bestDistanceText.text = "";
 
+        UpdateTotalShardUI(Wallet.Balance);
+
         // 배경음악 페이드 인 호출
         if (BGMManager.Instance != null)
             BGMManager.Instance.FadeIn();
@@ -813,7 +823,7 @@ public class UIManager : MonoBehaviour
 
         if (distanceText != null) distanceText.text = "0m";
         if (zoneChangeText != null) zoneChangeText.gameObject.SetActive(false);
-        if (shardCountText != null) shardCountText.text = "0";
+        UpdateShardUI(0);
     }
 
     void ShowGameOver()
@@ -840,7 +850,13 @@ public class UIManager : MonoBehaviour
     void UpdateShardUI(int count)
     {
         if (shardCountText != null)
-            shardCountText.text = count.ToString();
+            shardCountText.text = string.Format(shardCountFormat, count);
+    }
+
+    void UpdateTotalShardUI(int total)
+    {
+        if (totalShardText != null)
+            totalShardText.text = string.Format(totalShardFormat, total);
     }
 
     void ShowZoneChange(string zoneName)
