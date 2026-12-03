@@ -51,7 +51,7 @@ public class LeaderboardManager : MonoBehaviour
 
     void Update()
     {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || DEBUG
         // [F8] 키: 에디터/테스트 환경에서 하이스코어 및 리더보드 즉시 초기화 단축키
         if (Input.GetKeyDown(KeyCode.F8))
         {

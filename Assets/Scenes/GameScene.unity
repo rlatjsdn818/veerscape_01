@@ -2807,6 +2807,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4c75184113d6943458785bbed4ecef72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  difficultyProfile: {fileID: 11400000, guid: 1674f0145eeb57a42acfd204c27c946f, type: 2}
   scrollSpeedMultiplier: 1.5
   ActiveObstacles: []
 --- !u!4 &716149005
@@ -3053,25 +3054,10 @@ MonoBehaviour:
   topY: 4.2
   bottomY: -4.2
   lineSpacing: 3
-  backgroundRenderer: {fileID: 0}
-  backgroundFadeDuration: 1
-  zoneBackgrounds:
-  - zoneName: BASIC
-    backgroundSprite: {fileID: 0}
-    tintColor: {r: 1, g: 1, b: 1, a: 1}
-  - zoneName: SHIFT
-    backgroundSprite: {fileID: 0}
-    tintColor: {r: 1, g: 1, b: 1, a: 1}
-  - zoneName: FRACTURE
-    backgroundSprite: {fileID: 0}
-    tintColor: {r: 0.7, g: 0.7, b: 0.7, a: 1}
-  - zoneName: DISTORT
-    backgroundSprite: {fileID: 0}
-    tintColor: {r: 0.4, g: 0.4, b: 0.4, a: 1}
-  - zoneName: VOID
-    backgroundSprite: {fileID: 0}
-    tintColor: {r: 0.2, g: 0.2, b: 0.2, a: 1}
+  defaultColor: {r: 0.039, g: 0.188, b: 0.188, a: 1}
   colorTransitionSpeed: 1
+  gridAlpha: 0.08
+  particleAlpha: 0.3
 --- !u!114 &716149013
 MonoBehaviour:
   m_ObjectHideFlags: 0

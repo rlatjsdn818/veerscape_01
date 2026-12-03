@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// 거리(m) 기반 난이도 구간별 파라미터 정의:
-/// - 단계별 거리 갭을 넉넉하게 확장하여 조급함 없이 각 구간을 충분히 즐길 수 있도록 밸런싱
-/// - 속도 및 스폰 난이도 상승 곡선을 완만하고 자연스럽게 조정
+/// 거리(m) 기반 난이도 구간 조회.
+/// 실제 수치는 DifficultyProfile 에셋(인스펙터)에 있고,
+/// GameManager 가 Awake 에서 SetProfile 로 넘겨줍니다.
 /// </summary>
 public static class DifficultyConfig
 {
@@ -26,107 +26,37 @@ public static class DifficultyConfig
         public bool randomMix;
     }
 
-    private static readonly TierData[] tiers = new TierData[]
+    private static DifficultyProfile profile;
+    private static bool warned;
+
+    public static void SetProfile(DifficultyProfile p)
     {
-        // 0~400m: 기본 구간 (BASIC) - 기존 FRACTURE 수준의 높은 긴장감 (더블 가시, 복도 패턴 기본 적용)
-        new TierData
-        {
-            zoneName = "BASIC",
-            minDistance = 0f,
-            scrollSpeed = 5.0f,
-            verticalSpeed = 4.0f,
-            spawnIntervalMin = 1.0f,
-            spawnIntervalMax = 1.5f,
-            gapSizeMin = 3.2f,
-            gapSizeMax = 3.9f,
-            obstacleHeightMin = 2.0f,
-            obstacleHeightMax = 3.0f,
-            doubleObstacles = true,
-            corridors = true,
-            zigzag = false,
-            randomMix = false
-        },
-        // 400~900m: SHIFT - 지그재그 패턴 해금 및 장애물 빈도 추가 상승
-        new TierData
-        {
-            zoneName = "SHIFT",
-            minDistance = 400f,
-            scrollSpeed = 6.5f,
-            verticalSpeed = 4.8f,
-            spawnIntervalMin = 0.85f,
-            spawnIntervalMax = 1.3f,
-            gapSizeMin = 2.9f,
-            gapSizeMax = 3.6f,
-            obstacleHeightMin = 2.2f,
-            obstacleHeightMax = 3.4f,
-            doubleObstacles = true,
-            corridors = true,
-            zigzag = true,
-            randomMix = false
-        },
-        // 900~1500m: FRACTURE - 복합 랜덤 패턴 활성화 및 간격 대폭 축소
-        new TierData
-        {
-            zoneName = "FRACTURE",
-            minDistance = 900f,
-            scrollSpeed = 8.0f,
-            verticalSpeed = 5.6f,
-            spawnIntervalMin = 0.75f,
-            spawnIntervalMax = 1.15f,
-            gapSizeMin = 2.7f,
-            gapSizeMax = 3.3f,
-            obstacleHeightMin = 2.4f,
-            obstacleHeightMax = 3.6f,
-            doubleObstacles = true,
-            corridors = true,
-            zigzag = true,
-            randomMix = true
-        },
-        // 1500~2300m: DISTORT - 쉴 틈 없는 연속 장애물과 좁은 통로
-        new TierData
-        {
-            zoneName = "DISTORT",
-            minDistance = 1500f,
-            scrollSpeed = 9.5f,
-            verticalSpeed = 6.4f,
-            spawnIntervalMin = 0.65f,
-            spawnIntervalMax = 1.0f,
-            gapSizeMin = 2.5f,
-            gapSizeMax = 3.1f,
-            obstacleHeightMin = 2.6f,
-            obstacleHeightMax = 3.8f,
-            doubleObstacles = true,
-            corridors = true,
-            zigzag = true,
-            randomMix = true
-        },
-        // 2300m+: VOID - 극한의 연속 밀집 탄막 패턴
-        new TierData
-        {
-            zoneName = "VOID",
-            minDistance = 2300f,
-            scrollSpeed = 11.5f,
-            verticalSpeed = 7.2f,
-            spawnIntervalMin = 0.55f,
-            spawnIntervalMax = 0.85f,
-            gapSizeMin = 2.4f,
-            gapSizeMax = 2.9f,
-            obstacleHeightMin = 2.8f,
-            obstacleHeightMax = 4.0f,
-            doubleObstacles = true,
-            corridors = true,
-            zigzag = true,
-            randomMix = true
-        }
-    };
+        profile = p;
+        warned = false;
+    }
+
+    public static bool HasProfile => profile != null && profile.tiers != null && profile.tiers.Count > 0;
+
+    /// <summary>구간 개수</summary>
+    public static int TierCount => HasProfile ? profile.tiers.Count : 0;
+
+    /// <summary>i 번째 구간 (minDistance 오름차순)</summary>
+    public static TierData GetTierAt(int index)
+    {
+        if (!HasProfile) return Missing();
+        return profile.tiers[Mathf.Clamp(index, 0, profile.tiers.Count - 1)];
+    }
 
     /// <summary>
     /// 주어진 거리에 해당하는 난이도 구간 데이터를 반환합니다.
     /// </summary>
     public static TierData GetTier(float distance)
     {
+        if (!HasProfile) return Missing();
+
+        var tiers = profile.tiers;
         TierData result = tiers[0];
-        for (int i = tiers.Length - 1; i >= 0; i--)
+        for (int i = tiers.Count - 1; i >= 0; i--)
         {
             if (distance >= tiers[i].minDistance)
             {
@@ -135,5 +65,15 @@ public static class DifficultyConfig
             }
         }
         return result;
+    }
+
+    private static TierData Missing()
+    {
+        if (!warned)
+        {
+            Debug.LogError("[DifficultyConfig] DifficultyProfile 이 없습니다. GameManager 인스펙터에 DifficultyProfile 에셋을 할당하세요.");
+            warned = true;
+        }
+        return new TierData { zoneName = "" };
     }
 }

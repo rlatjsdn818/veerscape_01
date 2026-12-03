@@ -12,6 +12,10 @@ public class GameManager : MonoBehaviour
 
     public enum GameState { Title, Playing, GameOver }
 
+    [Header("Difficulty")]
+    [Tooltip("거리 구간별 난이도 데이터 (Assets/Settings/DifficultyProfile)")]
+    public DifficultyProfile difficultyProfile;
+
     [Header("Speed Settings")]
     [Tooltip("전방 이동(스크롤) 속도 배율. 기본값 1.0이며, 인스펙터에서 실시간으로 빠르게/느리게 조절할 수 있습니다.")]
     [Range(0.5f, 3f)]
@@ -65,6 +69,7 @@ public class GameManager : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
+        DifficultyConfig.SetProfile(difficultyProfile);
         Time.timeScale = 1f;
         BestDistance = PlayerPrefs.GetFloat("VeerscapeBest", 0f);
         TotalShards = PlayerPrefs.GetInt("VeerscapeShards", 0);
@@ -126,7 +131,6 @@ public class GameManager : MonoBehaviour
     }
 
     #region Debug Zone Skip
-    private readonly float[] zoneDistances = new float[] { 0f, 400f, 900f, 1500f, 2300f };
 
     private void CheckDebugZoneSkip()
     {
@@ -156,11 +160,12 @@ public class GameManager : MonoBehaviour
     private void JumpToNextZone()
     {
         IsCheatUsed = true;
-        for (int i = 0; i < zoneDistances.Length; i++)
+        for (int i = 0; i < DifficultyConfig.TierCount; i++)
         {
-            if (zoneDistances[i] > Distance + 1f)
+            float d = DifficultyConfig.GetTierAt(i).minDistance;
+            if (d > Distance + 1f)
             {
-                Distance = zoneDistances[i];
+                Distance = d;
                 Debug.Log($"[Debug/Cheat] Jumped forward to Zone: {DifficultyConfig.GetTier(Distance).zoneName} ({Distance}m) - Highscore disabled");
                 return;
             }
@@ -170,11 +175,12 @@ public class GameManager : MonoBehaviour
     private void JumpToPreviousZone()
     {
         IsCheatUsed = true;
-        for (int i = zoneDistances.Length - 1; i >= 0; i--)
+        for (int i = DifficultyConfig.TierCount - 1; i >= 0; i--)
         {
-            if (zoneDistances[i] < Distance - 1f)
+            float d = DifficultyConfig.GetTierAt(i).minDistance;
+            if (d < Distance - 1f)
             {
-                Distance = zoneDistances[i];
+                Distance = d;
                 Debug.Log($"[Debug/Cheat] Jumped backward to Zone: {DifficultyConfig.GetTier(Distance).zoneName} ({Distance}m) - Highscore disabled");
                 return;
             }

@@ -14,7 +14,18 @@ public class KeybindManager : MonoBehaviour
     private static KeybindManager instance;
     private static bool isApplicationQuitting = false;
 
-    public static bool HasInstance => instance != null;
+    public static bool HasInstance => instance != null && !isApplicationQuitting;
+
+    /// <summary>
+    /// Domain Reload 를 끈 상태(Enter Play Mode Options)에서는 static 값이 플레이 사이에 남으므로
+    /// 플레이 시작 시마다 초기화. (안 하면 한 번 플레이를 끈 뒤로 에디터에서 키바인딩이 동작하지 않음)
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        instance = null;
+        isApplicationQuitting = false;
+    }
     public static KeybindManager Instance
     {
         get
