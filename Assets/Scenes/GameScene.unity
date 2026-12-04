@@ -2351,6 +2351,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1153371299014626477, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 536358274}
+    - targetCorrespondingSourceObject: {fileID: 1153371299014626477, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 536358283}
   m_SourcePrefab: {fileID: 100100000, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
 --- !u!1 &536358271 stripped
 GameObject:
@@ -2401,6 +2404,21 @@ MonoBehaviour:
   shatterGrid: 3
   shatterSpeed: 7
   shatterLifetime: 0.7
+--- !u!114 &536358283
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 536358271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69d5ae9afacab374bbe2d7f67635dabe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerOutline
+  outlineWidth: 0.05
+  solidColorShader: {fileID: 4800000, guid: 1cf9b5998676d6e4b9a362d0c85fc68b, type: 3}
+  body: {fileID: 0}
 --- !u!1 &536581465
 GameObject:
   m_ObjectHideFlags: 0
@@ -2958,6 +2976,7 @@ GameObject:
   - component: {fileID: 716149015}
   - component: {fileID: 716149016}
   - component: {fileID: 716149017}
+  - component: {fileID: 716149018}
   m_Layer: 0
   m_Name: GameManagers
   m_TagString: Untagged
@@ -3260,6 +3279,7 @@ MonoBehaviour:
   itemFullFormat: '{0}/{1}  MAX'
   ballTabLabel: BALL
   trailTabLabel: TRAIL
+  outlineTabLabel: OUTLINE
   itemTabLabel: ITEM
   tabSize: {x: 220, y: 70}
 --- !u!114 &716149014
@@ -3330,6 +3350,33 @@ MonoBehaviour:
   maxY: 3.4
   spawnAheadX: 22
   spawnJitterX: 2
+--- !u!114 &716149018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716149003}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26d9d78fa22e6443bc093cebb67d27a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObstacleZoneStyle
+  silhouetteZones:
+  - VOID
+  - DISTORT
+  fillColor: {r: 0, g: 0, b: 0, a: 1}
+  outlineColor: {r: 1, g: 1, b: 1, a: 1}
+  outlineWidth: 0.06
+  boundaryZones:
+  - VOID
+  - DISTORT
+  boundaryLayers:
+  - {fileID: 1470196145}
+  - {fileID: 1312657017}
+  boundaryOutlineWidth: 0.06
+  boundaryEdgeSortingOrder: -1
+  solidColorShader: {fileID: 4800000, guid: 1cf9b5998676d6e4b9a362d0c85fc68b, type: 3}
 --- !u!1 &733486013
 GameObject:
   m_ObjectHideFlags: 0
@@ -5905,7 +5952,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 437431354d13c9e4891522cb4ff9fc2a, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -5947,7 +5994,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ParallaxLayer
   presetLayer: 0
   speedMultiplier: 1
-  sortingOrder: -5
+  sortingOrder: 2
   overlapCorrection: 0.02
 --- !u!1 &1323013452
 GameObject:
@@ -6832,7 +6879,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 2
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 437431354d13c9e4891522cb4ff9fc2a, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -6874,7 +6921,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ParallaxLayer
   presetLayer: 0
   speedMultiplier: 1
-  sortingOrder: -5
+  sortingOrder: 2
   overlapCorrection: 0.02
 --- !u!1 &1478780539
 GameObject:

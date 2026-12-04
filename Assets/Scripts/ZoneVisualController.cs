@@ -30,6 +30,20 @@ public class ZoneVisualController : MonoBehaviour
     private float curPulse, curPulseSpeed, fromPulse, fromPulseSpeed;
     private float pulsePhase;
     private float curBackdrop, fromBackdrop; // 0 = 원래 배경, 1 = backdrop 이미지
+    private float curLayerAlpha = 1f, fromLayerAlpha = 1f; // 산 레이어 투명도
+    private bool layerCrossfade, layerSwapPending; // 산 레이어 이미지 교체 중 (페이드 아웃 → 교체 → 페이드 인)
+    private Sprite appliedLayerSprite;
+
+    private static float LayerVisible(ZoneVisualProfile.ZoneVisual z)
+        => (z.backdrop == null || z.layerSprite != null) ? z.layerAlpha : 0f;
+
+    private void ApplyLayerSprite(Sprite s)
+    {
+        appliedLayerSprite = s;
+        if (backgroundLayers == null) return;
+        foreach (var l in backgroundLayers)
+            if (l != null) l.SetSpriteOverride(s);
+    }
 
     private float glitchCooldown, glitchTimer;
     private Color glitchColor;
@@ -73,6 +87,8 @@ public class ZoneVisualController : MonoBehaviour
         fromLayer = curLayer; fromSky = curSky; fromCloud = curCloud;
         fromPulse = curPulse; fromPulseSpeed = curPulseSpeed;
         fromBackdrop = curBackdrop;
+        fromLayerAlpha = curLayerAlpha;
+        layerCrossfade = layerSwapPending = z.layerSprite != appliedLayerSprite;
         target = z;
         if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
         blend = 0f;
@@ -87,6 +103,9 @@ public class ZoneVisualController : MonoBehaviour
         curLayer = z.layerTint; curSky = z.skyTint; curCloud = z.cloudTint;
         curPulse = z.pulseAmount; curPulseSpeed = z.pulseSpeed;
         curBackdrop = z.backdrop != null ? 1f : 0f;
+        curLayerAlpha = LayerVisible(z);
+        layerCrossfade = layerSwapPending = false;
+        ApplyLayerSprite(z.layerSprite);
         if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
         glitchTimer = 0f;
         ResetGlitchCooldown();
@@ -109,6 +128,22 @@ public class ZoneVisualController : MonoBehaviour
             curPulse = Mathf.Lerp(fromPulse, target.pulseAmount, t);
             curPulseSpeed = Mathf.Lerp(fromPulseSpeed, target.pulseSpeed, t);
             curBackdrop = Mathf.Lerp(fromBackdrop, target.backdrop != null ? 1f : 0f, t);
+
+            if (layerCrossfade)
+            {
+                // 앞 절반: 사라짐, 중간에 이미지 교체, 뒤 절반: 나타남
+                if (blend < 0.5f)
+                    curLayerAlpha = Mathf.Lerp(fromLayerAlpha, 0f, blend * 2f);
+                else
+                {
+                    if (layerSwapPending) { ApplyLayerSprite(target.layerSprite); layerSwapPending = false; }
+                    curLayerAlpha = Mathf.Lerp(0f, LayerVisible(target), (blend - 0.5f) * 2f);
+                }
+            }
+            else
+            {
+                curLayerAlpha = Mathf.Lerp(fromLayerAlpha, LayerVisible(target), t);
+            }
         }
 
         // 2. 밝기 일렁임 / 글리치 (scaled time: 일시정지 시 멈춤)
@@ -159,7 +194,7 @@ public class ZoneVisualController : MonoBehaviour
         bool glitching = glitchTimer > 0f;
 
         Color layer = glitching ? glitchColor : curLayer * pulse;
-        layer.a = 1f - curBackdrop; // backdrop 이 보이는 만큼 산 레이어는 사라짐
+        layer.a = curLayerAlpha;
         Color sky = (glitching ? Color.Lerp(curSky, glitchColor, 0.5f) : curSky * pulse);
         sky.a = 1f;
 

@@ -91,6 +91,11 @@ public class ObstacleSpawner : MonoBehaviour
     {
         if (gm == null || gm.CurrentState != GameManager.GameState.Playing || gm.IsPlayerEntering) return;
 
+#if UNITY_EDITOR || DEBUG
+        // [디버그] F8: 날아오는 가시 즉시 생성
+        if (Input.GetKeyDown(KeyCode.F8)) SpawnFlyingSpike(DifficultyConfig.GetTier(gm.Distance));
+#endif
+
         spawnTimer -= Time.deltaTime;
         if (spawnTimer <= 0f)
         {
@@ -107,29 +112,25 @@ public class ObstacleSpawner : MonoBehaviour
     {
         var tier = DifficultyConfig.GetTier(gm.Distance);
 
-        // 패턴 목록:
-        // 0: 바닥/천장 큰 가시 (단일 또는 연속 쌍)
-        // 1: 위아래 대형 가시 게이트
-        // 2: 대형 가시 복도 (3~5연속)
-        // 3: 지그재그 대형 가시 (4~6연속)
+        // 패턴 목록 (위아래 가시를 같은 자리에 마주 세우는 "복도/게이트" 배치는 쓰지 않음):
+        // 0: 바닥/천장 큰 가시 (단일, 가끔 반대쪽에 하나 더)
+        // 3: 지그재그 대형 가시 (위/아래 번갈아 4~6개)
         // 4: 공중 작은 회전 가시
         // 5: 공중 회전 톱니바퀴
-        List<int> patterns = new List<int> { 0, 4, 5 };
-        if (tier.doubleObstacles) patterns.Add(1);
-        if (tier.corridors) patterns.Add(2);
-        if (tier.zigzag) patterns.Add(3);
-        if (tier.randomMix) patterns.Add(Random.Range(0, 6));
+        // 6: 전방에서 날아오는 가시 (경고 표시 후 발사)
+        List<int> patterns = new List<int> { 0, 3, 4, 5, 6 };
+        if (tier.zigzag) patterns.Add(3);   // 뒤 단계일수록 지그재그 비중 증가
+        if (tier.randomMix) patterns.Add(patterns[Random.Range(0, patterns.Count)]);
 
         int pick = patterns[Random.Range(0, patterns.Count)];
 
         switch (pick)
         {
             case 0: return SpawnSingleBigSpike(tier);
-            case 1: return SpawnDoubleBigSpikes(tier);
-            case 2: return SpawnCorridor(tier);
             case 3: return SpawnZigzag(tier);
             case 4: return SpawnSmallSpinningSpike(tier);
             case 5: return SpawnSawBlade(tier);
+            case 6: return SpawnFlyingSpike(tier);
         }
         return 0f;
     }
@@ -154,7 +155,7 @@ public class ObstacleSpawner : MonoBehaviour
         // 35% 확률로 바로 뒤에 반대쪽 또는 같은 쪽에 추가 가시 배치
         if (Random.value < 0.35f)
         {
-            bool secondTop = Random.value > 0.5f;
+            bool secondTop = !isTop; // 두 번째는 항상 반대쪽 (지그재그)
             float h2 = Random.Range(tier.obstacleHeightMin, tier.obstacleHeightMax);
             float sY2 = h2;
             float sX2 = sY2 * 0.75f;
@@ -166,62 +167,6 @@ public class ObstacleSpawner : MonoBehaviour
         }
 
         return 0f;
-    }
-
-    /// <summary>
-    /// [타입 1] 위아래 대형 가시 게이트
-    /// </summary>
-    float SpawnDoubleBigSpikes(DifficultyConfig.TierData tier)
-    {
-        float gap = Random.Range(tier.gapSizeMin, tier.gapSizeMax);
-        float gapCenter = Random.Range(BOTTOM_BOUND + gap / 2f + 0.8f, TOP_BOUND - gap / 2f - 0.8f);
-
-        float topHeight = TOP_BOUND - (gapCenter + gap / 2f);
-        float botHeight = (gapCenter - gap / 2f) - BOTTOM_BOUND;
-
-        if (topHeight > 0.6f)
-        {
-            float sY = topHeight;
-            float sX = sY * 0.75f;
-            float y = TOP_BOUND - (sY * 0.5f);
-            CreateBigSpike(BigSpikePrefabToUse, new Vector3(SPAWN_X, y, 0f), new Vector3(sX, sY, 1.0f), Quaternion.Euler(0f, 0f, 180f), tier.zoneName);
-        }
-        if (botHeight > 0.6f)
-        {
-            float sY = botHeight;
-            float sX = sY * 0.75f;
-            float y = BOTTOM_BOUND + (sY * 0.5f);
-            CreateBigSpike(BigSpikePrefabToUse, new Vector3(SPAWN_X, y, 0f), new Vector3(sX, sY, 1.0f), Quaternion.identity, tier.zoneName);
-        }
-        return 0f;
-    }
-
-    /// <summary>
-    /// 가시 복도 패턴: 3~5개 기둥, 2.4 유닛 간격
-    /// </summary>
-    float SpawnCorridor(DifficultyConfig.TierData tier)
-    {
-        int segments = Random.Range(3, 6);
-        float gap = Random.Range(tier.gapSizeMin, tier.gapSizeMax);
-        float gapCenter = Random.Range(BOTTOM_BOUND + gap / 2f + 0.8f, TOP_BOUND - gap / 2f - 0.8f);
-
-        for (int i = 0; i < segments; i++)
-        {
-            float x = SPAWN_X + i * 2.4f;
-            gapCenter += Random.Range(-0.5f, 0.5f);
-            gapCenter = Mathf.Clamp(gapCenter, BOTTOM_BOUND + gap / 2f + 0.5f, TOP_BOUND - gap / 2f - 0.5f);
-
-            float topH = TOP_BOUND - (gapCenter + gap / 2f);
-            float botH = (gapCenter - gap / 2f) - BOTTOM_BOUND;
-
-            if (topH > 0.5f)
-                CreateBigSpike(BigSpikePrefabToUse, new Vector3(x, TOP_BOUND - (topH * 0.5f), 0f),
-                               new Vector3(topH * 0.75f, topH, 1.0f), Quaternion.Euler(0f, 0f, 180f), tier.zoneName);
-            if (botH > 0.5f)
-                CreateBigSpike(BigSpikePrefabToUse, new Vector3(x, BOTTOM_BOUND + (botH * 0.5f), 0f),
-                               new Vector3(botH * 0.75f, botH, 1.0f), Quaternion.identity, tier.zoneName);
-        }
-        return (segments - 1) * 2.4f;
     }
 
     /// <summary>
@@ -290,6 +235,38 @@ public class ObstacleSpawner : MonoBehaviour
             }
         }
         ApplyColor(root, zoneName);
+    }
+
+    private PlayerController cachedPlayer;
+
+    /// <summary>
+    /// [타입 4] 전방에서 날아오는 가시: 플레이어의 현재 높이를 겨냥해 경고(! + 선)를 띄운 뒤 그 선을 따라 날아옴.
+    /// 빠른 단계일수록 경고 시간이 짧아짐.
+    /// </summary>
+    float SpawnFlyingSpike(DifficultyConfig.TierData tier)
+    {
+        GameObject prefab = SpinningSpikePrefabToUse;
+        if (prefab == null) return 0f;
+
+        if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<PlayerController>();
+        float y = cachedPlayer != null ? cachedPlayer.transform.position.y : Random.Range(-2f, 2f);
+        y = Mathf.Clamp(y, BOTTOM_BOUND + 0.6f, TOP_BOUND - 0.6f);
+
+        // 삼각 가시(끝이 위)를 90도 돌려 끝이 왼쪽(플레이어 쪽)을 향하게, 진행 방향으로 길쭉하게
+        GameObject root = Instantiate(prefab, new Vector3(SPAWN_X, y, 0f), Quaternion.Euler(0f, 0f, 90f));
+        root.transform.localScale = new Vector3(0.5f, 0.8f, 1f);
+
+        var obs = root.GetComponent<Obstacle>();
+        if (obs != null)
+        {
+            obs.rotateSpeed = 0f;
+            obs.isMoving = false;
+        }
+        ApplyColor(root, tier.zoneName);
+
+        float warning = Mathf.Clamp(6f / Mathf.Max(0.1f, tier.scrollSpeed), 0.6f, 1.2f);
+        root.AddComponent<FlyingSpike>().Init(y, warning, 10f);
+        return 0f;
     }
 
     /// <summary>
@@ -378,4 +355,4 @@ public class ObstacleSpawner : MonoBehaviour
                 sr.color = Color.red;
         }
     }
-}
+}

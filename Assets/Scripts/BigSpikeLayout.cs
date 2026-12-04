@@ -37,6 +37,10 @@ public class BigSpikeLayout : MonoBehaviour
     [Tooltip("받침 폭 / 높이 비율")]
     public float baseWidthRatio = 3.3f;
 
+    [Header("Wall")]
+    [Tooltip("벽(바닥/천장) 속으로 묻히는 길이 (world units). 받침이 바닥 레이어에 가려져 보이지 않게 함. 위아래로 움직이는 가시도 밑동이 드러나지 않도록 넉넉하게")]
+    public float wallEmbed = 1.1f;
+
     [Header("Hitbox")]
     [Tooltip("사망 판정을 그림보다 얼마나 안쪽으로 줄일지 (억울한 죽음 방지, 0~1 비율)")]
     [Range(0.6f, 1f)] public float killShrink = 0.88f;
@@ -61,7 +65,7 @@ public class BigSpikeLayout : MonoBehaviour
     public void Layout(float h)
     {
         Height = h;
-        float y0 = -h * 0.5f;          // 벽에 붙는 쪽
+        float y0 = -h * 0.5f - wallEmbed; // 벽 쪽 끝 (벽 속으로 wallEmbed 만큼 묻힘)
         float yTop = h * 0.5f;         // 뾰족한 끝
 
         float hh = Mathf.Min(headHeight, h * maxHeadFraction);

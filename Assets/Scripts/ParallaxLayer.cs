@@ -48,6 +48,8 @@ public class ParallaxLayer : MonoBehaviour
     private SpriteRenderer cloneRenderer;
     private Color baseColor = Color.white;
     private float spriteWidth;
+    private Sprite originalSprite;
+    private float spriteYOffset; // 스프라이트 교체 시 바닥선 맞춤용 Y 보정
 
     // 타일링을 위한 복제본
     private Transform tileA;
@@ -101,6 +103,7 @@ public class ParallaxLayer : MonoBehaviour
 
         // 초기 위치 기억
         initialPosition = transform.position;
+        originalSprite = sr.sprite;
 
         // 스프라이트의 월드 기준 가로 길이 계산
         spriteWidth = (sr.sprite.bounds.size.x * transform.localScale.x) - overlapCorrection;
@@ -182,6 +185,45 @@ public class ParallaxLayer : MonoBehaviour
         c.a = baseColor.a * multiplier.a; // 알파 = 레이어 투명도 배율 (배경 교체 시 페이드)
         sr.color = c;
         if (cloneRenderer != null) cloneRenderer.color = c;
+    }
+
+    /// <summary>이 레이어가 그리는 SpriteRenderer 들 (원본 + 타일 복제본)</summary>
+    public SpriteRenderer[] GetRenderers()
+    {
+        if (sr == null) return new SpriteRenderer[0];
+        return cloneRenderer != null ? new[] { sr, cloneRenderer } : new[] { sr };
+    }
+
+    /// <summary>
+    /// 단계 연출용 스프라이트 교체 (null = 원래 스프라이트).
+    /// 원래 스프라이트와 아랫변이 같은 높이에 오도록 위치를 보정합니다.
+    /// </summary>
+    public void SetSpriteOverride(Sprite sprite)
+    {
+        if (sr == null || originalSprite == null) return;
+        Sprite target = sprite != null ? sprite : originalSprite;
+        if (sr.sprite == target) return;
+
+        sr.sprite = target;
+        if (cloneRenderer != null) cloneRenderer.sprite = target;
+
+        // 아랫변 맞춤
+        float newOffset = (originalSprite.bounds.min.y - target.bounds.min.y) * transform.localScale.y;
+        float dy = newOffset - spriteYOffset;
+        spriteYOffset = newOffset;
+        initialPosition.y += dy;
+        if (tileA != null) tileA.position += Vector3.up * dy;
+        if (tileB != null) tileB.position += Vector3.up * dy;
+
+        // 가로 길이가 다르면 타일 간격 재계산
+        float newWidth = (target.bounds.size.x * transform.localScale.x) - overlapCorrection;
+        if (!Mathf.Approximately(newWidth, spriteWidth) && tileA != null && tileB != null)
+        {
+            spriteWidth = newWidth;
+            Transform left = tileA.position.x <= tileB.position.x ? tileA : tileB;
+            Transform right = left == tileA ? tileB : tileA;
+            right.position = new Vector3(left.position.x + spriteWidth, right.position.y, right.position.z);
+        }
     }
 
     void Update()

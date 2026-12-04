@@ -15,6 +15,7 @@ MonoBehaviour:
   transitionDuration: 1.5
   zones:
   - zoneName: BASIC
+    layerAlpha: 1
     layerTint: {r: 1, g: 1, b: 1, a: 1}
     skyTint: {r: 1, g: 1, b: 1, a: 1}
     cloudTint: {r: 1, g: 1, b: 1, a: 1}
@@ -26,6 +27,7 @@ MonoBehaviour:
     glitchIntervalMax: 0
     glitchStrength: 0
   - zoneName: SHIFT
+    layerAlpha: 1
     layerTint: {r: 0.85, g: 0.72, b: 1, a: 1}
     skyTint: {r: 0.85, g: 0.75, b: 1, a: 1}
     cloudTint: {r: 0.95, g: 0.85, b: 1, a: 1}
@@ -37,6 +39,7 @@ MonoBehaviour:
     glitchIntervalMax: 0
     glitchStrength: 0
   - zoneName: FRACTURE
+    layerAlpha: 1
     layerTint: {r: 0.6, g: 0.66, b: 0.95, a: 1}
     skyTint: {r: 0.55, g: 0.6, b: 0.85, a: 1}
     cloudTint: {r: 0.8, g: 0.85, b: 1, a: 0.9}
@@ -48,10 +51,11 @@ MonoBehaviour:
     glitchIntervalMax: 14
     glitchStrength: 0.3
   - zoneName: DISTORT
+    layerAlpha: 0
     layerTint: {r: 1, g: 0.62, b: 0.35, a: 1}
-    skyTint: {r: 0.85, g: 0.5, b: 0.3, a: 1}
-    cloudTint: {r: 1, g: 0.75, b: 0.55, a: 0.8}
-    gridColor: {r: 0.1882, g: 0.102, b: 0.0392, a: 1}
+    skyTint: {r: 0.3, g: 0.3, b: 0.31, a: 1}
+    cloudTint: {r: 1, g: 1, b: 1, a: 0}
+    gridColor: {r: 0.12, g: 0.12, b: 0.12, a: 1}
     backdrop: {fileID: 0}
     pulseAmount: 0.2
     pulseSpeed: 0.9
@@ -59,7 +63,9 @@ MonoBehaviour:
     glitchIntervalMax: 7
     glitchStrength: 0.55
   - zoneName: VOID
-    layerTint: {r: 0.22, g: 0.22, b: 0.24, a: 1}
+    layerAlpha: 1
+    layerTint: {r: 1, g: 1, b: 1, a: 1}
+    layerSprite: {fileID: -947428956272398015, guid: 3db22123b1bb8324d910ecc50e680f42, type: 3}
     skyTint: {r: 0.1, g: 0.1, b: 0.11, a: 1}
     cloudTint: {r: 0.3, g: 0.3, b: 0.32, a: 0.5}
     gridColor: {r: 0.0196, g: 0.0196, b: 0.0196, a: 1}
@@ -67,5 +73,5 @@ MonoBehaviour:
     pulseAmount: 0.3
     pulseSpeed: 1.3
     glitchIntervalMin: 1.5
-    glitchIntervalMax: 4
-    glitchStrength: 0.8
+    glitchIntervalMax: 0
+    glitchStrength: 0

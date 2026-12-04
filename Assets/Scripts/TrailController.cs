@@ -191,7 +191,7 @@ public class TrailController : MonoBehaviour
             lr.useWorldSpace = true;
             lr.sharedMaterial = TrailAssets.LineMaterial;
             lr.sortingLayerID = trail.sortingLayerID;
-            lr.sortingOrder = 1;
+            lr.sortingOrder = TrailSortingOrder + 1;
             lr.numCapVertices = 0;
             lr.numCornerVertices = 0;
             lr.textureMode = LineTextureMode.Stretch;
@@ -414,7 +414,7 @@ public class TrailController : MonoBehaviour
         r.renderMode = ParticleSystemRenderMode.Billboard;
         r.sharedMaterial = TrailAssets.GetParticleMaterial(tex);
         r.sortingLayerID = trail.sortingLayerID;
-        r.sortingOrder = sortingOrder; // 공(5)보다 뒤, 트레일(-1)보다 앞
+        r.sortingOrder = TrailSortingOrder + 1; // 공(5)보다 뒤, 트레일보다 앞
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
 
@@ -458,13 +458,18 @@ public class TrailController : MonoBehaviour
     }
 
     /// <summary>
-    /// 트레일이 플레이어 스프라이트보다 무조건 뒤에 오도록 렌더링 순서를 설정합니다.
+    /// 트레일 Sorting Order: 바닥/천장(2)보다 앞, 공(5)보다 뒤. 트레일 효과(파티클/번개)는 +1.
+    /// </summary>
+    private const int TrailSortingOrder = 3;
+
+    /// <summary>
+    /// 트레일이 바닥보다 앞, 플레이어 스프라이트보다는 무조건 뒤에 오도록 렌더링 순서를 설정합니다.
     /// </summary>
     private void EnsureSortingOrder()
     {
         if (trail != null)
         {
-            trail.sortingOrder = -1;
+            trail.sortingOrder = TrailSortingOrder;
         }
 
         var sr = GetComponent<SpriteRenderer>();

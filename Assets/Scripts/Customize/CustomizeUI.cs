@@ -5,7 +5,7 @@ using TMPro;
 
 /// <summary>
 /// 인스펙터 바인딩 기반 플레이어 커스터마이즈 창.
-/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일) / ITEM (소모형 아이템). 탭 버튼은 런타임에 자동 생성됩니다.
+/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일) / OUTLINE (공 테두리 색) / ITEM (소모형 아이템). 탭 버튼은 런타임에 자동 생성됩니다.
 /// - slotTemplate(씬 안의 PlayerSkinSlot)을 항목 개수만큼 복제해서 목록 생성
 ///   (템플릿 자신은 첫 칸으로 사용, 키바인딩 UI와 같은 방식)
 /// - 슬롯 클릭 시 선택 저장 → 플레이어에 즉시 반영
@@ -49,17 +49,18 @@ public class CustomizeUI : MonoBehaviour
     [Header("Tabs (자동 생성)")]
     public string ballTabLabel = "BALL";
     public string trailTabLabel = "TRAIL";
+    public string outlineTabLabel = "OUTLINE";
     public string itemTabLabel = "ITEM";
     public Vector2 tabSize = new Vector2(220f, 70f);
 
-    private enum Tab { Ball, Trail, Item }
+    private enum Tab { Ball, Trail, Outline, Item }
     private const string ShieldItemId = "shield";
     private Tab currentTab = Tab.Ball;
 
     private readonly List<PlayerSkinSlot> slots = new List<PlayerSkinSlot>();
     private PlayerSkinManager subscribed;
 
-    private Button ballTabButton, trailTabButton, itemTabButton;
+    private Button ballTabButton, trailTabButton, outlineTabButton, itemTabButton;
 
     // 구매 확인 대기 중인 항목 / 코인 부족 표시 중인 항목
     private string pendingBuyId;
@@ -75,6 +76,7 @@ public class CustomizeUI : MonoBehaviour
         subscribed = PlayerSkinManager.Instance;
         if (subscribed != null) subscribed.OnSkinChanged += HandleSkinChanged;
         TrailStyleManager.OnStyleChanged += HandleTrailChanged;
+        PlayerOutlineManager.OnOutlineChanged += HandleOutlineChanged;
         Wallet.OnChanged += HandleWalletChanged;
         Shop.OnOwnershipChanged += HandleOwnershipChanged;
         ShieldInventory.OnChanged += HandleShieldChanged;
@@ -99,6 +101,7 @@ public class CustomizeUI : MonoBehaviour
     {
         if (subscribed != null) subscribed.OnSkinChanged -= HandleSkinChanged;
         TrailStyleManager.OnStyleChanged -= HandleTrailChanged;
+        PlayerOutlineManager.OnOutlineChanged -= HandleOutlineChanged;
         Wallet.OnChanged -= HandleWalletChanged;
         Shop.OnOwnershipChanged -= HandleOwnershipChanged;
         ShieldInventory.OnChanged -= HandleShieldChanged;
@@ -128,6 +131,7 @@ public class CustomizeUI : MonoBehaviour
 
     public void ShowBallTab() => SwitchTab(Tab.Ball);
     public void ShowTrailTab() => SwitchTab(Tab.Trail);
+    public void ShowOutlineTab() => SwitchTab(Tab.Outline);
     public void ShowItemTab() => SwitchTab(Tab.Item);
 
     private void SwitchTab(Tab tab)
@@ -158,20 +162,29 @@ public class CustomizeUI : MonoBehaviour
 
         Image styleSource = closeButton != null ? closeButton.image : null;
 
-        ballTabButton = CreateTabButton("BallTab", ballTabLabel, listRT, styleSource,
-            new Vector2(left + tabSize.x * 0.5f, oldTop - tabSize.y * 0.5f));
-        trailTabButton = CreateTabButton("TrailTab", trailTabLabel, listRT, styleSource,
-            new Vector2(left + tabSize.x * 1.5f + gap, oldTop - tabSize.y * 0.5f));
-        itemTabButton = CreateTabButton("ItemTab", itemTabLabel, listRT, styleSource,
-            new Vector2(left + tabSize.x * 2.5f + gap * 2f, oldTop - tabSize.y * 0.5f));
+        // 탭 4개가 목록 폭 안에 들어가도록 폭 조절
+        const int tabCount = 4;
+        float tabW = Mathf.Min(tabSize.x, (listRT.rect.width - gap * (tabCount - 1)) / tabCount);
+        Vector2 ts = new Vector2(tabW, tabSize.y);
+        float y = oldTop - tabSize.y * 0.5f;
+
+        ballTabButton = CreateTabButton("BallTab", ballTabLabel, listRT, styleSource, ts,
+            new Vector2(left + tabW * 0.5f, y));
+        trailTabButton = CreateTabButton("TrailTab", trailTabLabel, listRT, styleSource, ts,
+            new Vector2(left + tabW * 1.5f + gap, y));
+        outlineTabButton = CreateTabButton("OutlineTab", outlineTabLabel, listRT, styleSource, ts,
+            new Vector2(left + tabW * 2.5f + gap * 2f, y));
+        itemTabButton = CreateTabButton("ItemTab", itemTabLabel, listRT, styleSource, ts,
+            new Vector2(left + tabW * 3.5f + gap * 3f, y));
 
         ballTabButton.onClick.AddListener(ShowBallTab);
         trailTabButton.onClick.AddListener(ShowTrailTab);
+        outlineTabButton.onClick.AddListener(ShowOutlineTab);
         itemTabButton.onClick.AddListener(ShowItemTab);
         UpdateTabVisuals();
     }
 
-    private Button CreateTabButton(string name, string label, RectTransform listRT, Image styleSource, Vector2 anchoredPos)
+    private Button CreateTabButton(string name, string label, RectTransform listRT, Image styleSource, Vector2 size, Vector2 anchoredPos)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
         go.layer = listRT.gameObject.layer;
@@ -181,7 +194,7 @@ public class CustomizeUI : MonoBehaviour
         rt.anchorMin = listRT.anchorMin;
         rt.anchorMax = listRT.anchorMax;
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = tabSize;
+        rt.sizeDelta = size;
         rt.anchoredPosition = anchoredPos;
 
         var img = go.GetComponent<Image>();
@@ -207,6 +220,9 @@ public class CustomizeUI : MonoBehaviour
         if (uiFont != null) tmp.font = uiFont;
         tmp.text = label;
         tmp.fontSize = 36;
+        tmp.enableAutoSizing = true;
+        tmp.fontSizeMin = 18;
+        tmp.fontSizeMax = 36;
         tmp.fontStyle = FontStyles.Bold;
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.raycastTarget = false;
@@ -218,6 +234,7 @@ public class CustomizeUI : MonoBehaviour
     {
         StyleTab(ballTabButton, currentTab == Tab.Ball);
         StyleTab(trailTabButton, currentTab == Tab.Trail);
+        StyleTab(outlineTabButton, currentTab == Tab.Outline);
         StyleTab(itemTabButton, currentTab == Tab.Item);
     }
 
@@ -249,6 +266,7 @@ public class CustomizeUI : MonoBehaviour
         slots.Clear();
 
         if (currentTab == Tab.Trail) BuildTrailList();
+        else if (currentTab == Tab.Outline) BuildOutlineList();
         else if (currentTab == Tab.Item) BuildItemList();
         else BuildSkinList();
 
@@ -294,6 +312,18 @@ public class CustomizeUI : MonoBehaviour
             }
             slot.gameObject.SetActive(true);
             slot.Setup(styles[i].id, TrailAssets.GetPreview(styles[i].id), OnTrailSlotClicked);
+            slots.Add(slot);
+        }
+    }
+
+    private void BuildOutlineList()
+    {
+        var list = PlayerOutlines.All;
+        for (int i = 0; i < list.Length; i++)
+        {
+            var slot = i == 0 ? slotTemplate : Instantiate(slotTemplate, slotContainer);
+            slot.gameObject.SetActive(true);
+            slot.Setup(list[i].id, PlayerOutlines.GetPreview(list[i].id), OnOutlineSlotClicked);
             slots.Add(slot);
         }
     }
@@ -386,6 +416,12 @@ public class CustomizeUI : MonoBehaviour
         TrailStyleManager.Select(id);
     }
 
+    private void OnOutlineSlotClicked(string id)
+    {
+        if (!HandlePurchase(ShopData.Category.Outline, id)) return;
+        PlayerOutlineManager.Select(id);
+    }
+
     /// <summary>
     /// 보유 중이면 true. 미보유면 첫 클릭 = 구매 확인, 같은 칸 두 번째 클릭 = 구매.
     /// 구매에 성공하면 true (바로 장착).
@@ -426,6 +462,8 @@ public class CustomizeUI : MonoBehaviour
             mgr.SelectSkin(PlayerSkinDatabase.DefaultSkinId);
         if (!Shop.IsOwned(shopData, ShopData.Category.Trail, TrailStyleManager.CurrentId))
             TrailStyleManager.Select(TrailStyles.Default);
+        if (!Shop.IsOwned(shopData, ShopData.Category.Outline, PlayerOutlineManager.CurrentId))
+            PlayerOutlineManager.Select(PlayerOutlines.Default);
     }
 
     private void HandleWalletChanged(int balance) => RefreshSelection();
@@ -438,6 +476,7 @@ public class CustomizeUI : MonoBehaviour
 
     private void HandleSkinChanged(string id) => RefreshSelection();
     private void HandleTrailChanged(string id) => RefreshSelection();
+    private void HandleOutlineChanged(string id) => RefreshSelection();
 
     private void RefreshSelection()
     {
@@ -450,12 +489,25 @@ public class CustomizeUI : MonoBehaviour
         else foreach (var slot in slots)
         {
             if (slot == null) continue;
-            bool selected = currentTab == Tab.Trail
-                ? TrailStyleManager.IsSelected(slot.SkinId)
-                : (mgr != null && mgr.IsSelected(slot.SkinId));
+            bool selected;
+            ShopData.Category category;
+            if (currentTab == Tab.Trail)
+            {
+                selected = TrailStyleManager.IsSelected(slot.SkinId);
+                category = ShopData.Category.Trail;
+            }
+            else if (currentTab == Tab.Outline)
+            {
+                selected = PlayerOutlineManager.IsSelected(slot.SkinId);
+                category = ShopData.Category.Outline;
+            }
+            else
+            {
+                selected = mgr != null && mgr.IsSelected(slot.SkinId);
+                category = ShopData.Category.Ball;
+            }
             slot.SetSelected(selected);
 
-            var category = currentTab == Tab.Trail ? ShopData.Category.Trail : ShopData.Category.Ball;
             bool owned = Shop.IsOwned(shopData, category, slot.SkinId);
             int price = shopData != null ? shopData.GetPrice(category, slot.SkinId) : 0;
             string message = null;
@@ -472,6 +524,8 @@ public class CustomizeUI : MonoBehaviour
                 previewImage.sprite = ShieldVisual.IconSprite;
             else if (currentTab == Tab.Trail)
                 previewImage.sprite = TrailAssets.GetPreview(TrailStyleManager.CurrentId);
+            else if (currentTab == Tab.Outline)
+                previewImage.sprite = PlayerOutlines.GetPreview(PlayerOutlineManager.CurrentId);
             else if (mgr != null)
                 previewImage.sprite = mgr.CurrentSprite;
             previewImage.preserveAspect = true;

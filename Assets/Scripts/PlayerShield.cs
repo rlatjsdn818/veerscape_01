@@ -71,7 +71,7 @@ public class PlayerShield : MonoBehaviour
         if (body != null)
         {
             glow.sortingLayerID = body.sortingLayerID;
-            glow.sortingOrder = body.sortingOrder - 1; // 공 뒤에
+            glow.sortingOrder = body.sortingOrder - 2; // 공과 공 테두리(Outline) 뒤에
         }
     }
 

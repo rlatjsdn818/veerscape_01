@@ -24,6 +24,7 @@ public class ObstacleShatter : MonoBehaviour
         foreach (var src in root.GetComponentsInChildren<SpriteRenderer>())
         {
             if (src == null || !src.enabled || src.sprite == null || src.color.a <= 0.01f) continue;
+            if (src.gameObject.name == ObstacleSilhouette.OutlineName) continue; // 실루엣 테두리 복사본은 제외
             var sprite = src.sprite;
             var t = src.transform;
 

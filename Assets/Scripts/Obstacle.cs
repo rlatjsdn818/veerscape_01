@@ -31,6 +31,10 @@ public class Obstacle : MonoBehaviour
         gm = GameManager.Instance;
         if (gm != null) gm.ActiveObstacles.Add(this);
         startY = transform.position.y;
+
+        // VOID 등 실루엣 단계라면 생성되자마자 실루엣 적용
+        var style = ObstacleZoneStyle.Instance;
+        if (style != null && style.IsActive) style.Apply(this);
     }
 
     void OnDestroy()

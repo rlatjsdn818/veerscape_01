@@ -25,8 +25,16 @@ public class ZoneVisualProfile : ScriptableObject
         [Tooltip("BackgroundController 격자선 / 먼지 파티클 색")]
         public Color gridColor = Color.white;
 
+        [Header("Layer Opacity (산 레이어 불투명도)")]
+        [Tooltip("배경 산 레이어 불투명도 (1 = 원래대로, 0 = 안 보임)")]
+        [Range(0f, 1f)] public float layerAlpha = 1f;
+
+        [Header("Layer Sprite (산 레이어 교체, 선택)")]
+        [Tooltip("지정하면 이 단계에서는 배경 산 레이어 이미지가 이것으로 바뀝니다")]
+        public Sprite layerSprite;
+
         [Header("Backdrop (배경 교체, 선택)")]
-        [Tooltip("지정하면 이 단계에서는 산/구름 대신 이 이미지가 화면 전체 배경이 됩니다")]
+        [Tooltip("지정하면 이 단계에서는 이 이미지가 화면 전체 배경(하늘 자리)이 됩니다. Layer Sprite 가 비어 있으면 산 레이어는 숨겨집니다")]
         public Sprite backdrop;
 
         [Header("Unease (배경 밝기 일렁임)")]
