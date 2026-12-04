@@ -25,6 +25,10 @@ public class ZoneVisualProfile : ScriptableObject
         [Tooltip("BackgroundController 격자선 / 먼지 파티클 색")]
         public Color gridColor = Color.white;
 
+        [Header("Backdrop (배경 교체, 선택)")]
+        [Tooltip("지정하면 이 단계에서는 산/구름 대신 이 이미지가 화면 전체 배경이 됩니다")]
+        public Sprite backdrop;
+
         [Header("Unease (배경 밝기 일렁임)")]
         [Range(0f, 1f)] public float pulseAmount = 0f;
         [Tooltip("일렁임 속도 (초당 횟수)")]

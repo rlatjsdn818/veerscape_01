@@ -179,7 +179,7 @@ public class ParallaxLayer : MonoBehaviour
     {
         if (sr == null) return;
         Color c = baseColor * multiplier;
-        c.a = baseColor.a;
+        c.a = baseColor.a * multiplier.a; // 알파 = 레이어 투명도 배율 (배경 교체 시 페이드)
         sr.color = c;
         if (cloneRenderer != null) cloneRenderer.color = c;
     }

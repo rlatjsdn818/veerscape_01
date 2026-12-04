@@ -332,7 +332,7 @@ public class CustomizeUI : MonoBehaviour
         if (ShieldInventory.TryBuy(price))
         {
             notEnoughId = null;
-            if (SFXManager.Instance != null) SFXManager.Instance.PlayShardCollect();
+            if (SFXManager.Instance != null) SFXManager.Instance.PlayPurchase();
         }
         else
         {
@@ -410,7 +410,7 @@ public class CustomizeUI : MonoBehaviour
         if (Shop.TryBuy(shopData, category, id))
         {
             notEnoughId = null;
-            if (SFXManager.Instance != null) SFXManager.Instance.PlayShardCollect();
+            if (SFXManager.Instance != null) SFXManager.Instance.PlayPurchase();
             return true;
         }
 

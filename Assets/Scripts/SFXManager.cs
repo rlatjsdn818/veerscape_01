@@ -17,6 +17,10 @@ public class SFXManager : MonoBehaviour
     public AudioClip nearMissClip;
     public AudioClip deathClip;
     public AudioClip shardClip;
+    [Tooltip("상점에서 아이템을 샀을 때")]
+    public AudioClip purchaseClip;
+    [Tooltip("쉴드로 장애물을 부쉈을 때")]
+    public AudioClip obstacleBreakClip;
 
     [Header("Volume")]
     [Range(0f, 1f)]
@@ -107,10 +111,26 @@ public class SFXManager : MonoBehaviour
     public void PlayShieldBreak()
     {
         if (audioSource == null) return;
+        if (obstacleBreakClip != null)
+        {
+            audioSource.pitch = Random.Range(0.95f, 1.05f);
+            audioSource.PlayOneShot(obstacleBreakClip, 0.8f * sfxVolume);
+            return;
+        }
+        // 미할당 시: 사망 소리를 높은 음으로
         var clip = deathClip != null ? deathClip : bounceClip;
         if (clip == null) return;
         audioSource.pitch = Random.Range(1.35f, 1.5f);
         audioSource.PlayOneShot(clip, 0.5f * sfxVolume);
+    }
+
+    /// <summary>상점 구매 성공 시 (purchaseClip 미할당 시 샤드 획득 소리)</summary>
+    public void PlayPurchase()
+    {
+        if (audioSource == null) return;
+        if (purchaseClip == null) { PlayShardCollect(); return; }
+        audioSource.pitch = 1f;
+        audioSource.PlayOneShot(purchaseClip, 0.7f * sfxVolume);
     }
 
     public void PlayShardCollect()

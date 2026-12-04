@@ -19,6 +19,8 @@ public class ZoneVisualController : MonoBehaviour
     public Camera skyCamera;
     [Tooltip("격자선/먼지 색을 넘겨줄 BackgroundController (선택)")]
     public BackgroundController background;
+    [Tooltip("단계 전용 배경 이미지(backdrop)를 보여줄 SpriteRenderer. 카메라 자식으로 두면 화면에 고정됩니다")]
+    public SpriteRenderer backdropRenderer;
 
     private Color skyBase;
     private ZoneVisualProfile.ZoneVisual target;
@@ -27,6 +29,7 @@ public class ZoneVisualController : MonoBehaviour
     private Color curLayer, curSky, curCloud, fromLayer, fromSky, fromCloud;
     private float curPulse, curPulseSpeed, fromPulse, fromPulseSpeed;
     private float pulsePhase;
+    private float curBackdrop, fromBackdrop; // 0 = 원래 배경, 1 = backdrop 이미지
 
     private float glitchCooldown, glitchTimer;
     private Color glitchColor;
@@ -69,7 +72,9 @@ public class ZoneVisualController : MonoBehaviour
 
         fromLayer = curLayer; fromSky = curSky; fromCloud = curCloud;
         fromPulse = curPulse; fromPulseSpeed = curPulseSpeed;
+        fromBackdrop = curBackdrop;
         target = z;
+        if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
         blend = 0f;
         ResetGlitchCooldown();
     }
@@ -81,6 +86,8 @@ public class ZoneVisualController : MonoBehaviour
         blend = 1f;
         curLayer = z.layerTint; curSky = z.skyTint; curCloud = z.cloudTint;
         curPulse = z.pulseAmount; curPulseSpeed = z.pulseSpeed;
+        curBackdrop = z.backdrop != null ? 1f : 0f;
+        if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
         glitchTimer = 0f;
         ResetGlitchCooldown();
         Apply();
@@ -101,6 +108,7 @@ public class ZoneVisualController : MonoBehaviour
             curCloud = Color.Lerp(fromCloud, target.cloudTint, t);
             curPulse = Mathf.Lerp(fromPulse, target.pulseAmount, t);
             curPulseSpeed = Mathf.Lerp(fromPulseSpeed, target.pulseSpeed, t);
+            curBackdrop = Mathf.Lerp(fromBackdrop, target.backdrop != null ? 1f : 0f, t);
         }
 
         // 2. 밝기 일렁임 / 글리치 (scaled time: 일시정지 시 멈춤)
@@ -151,7 +159,7 @@ public class ZoneVisualController : MonoBehaviour
         bool glitching = glitchTimer > 0f;
 
         Color layer = glitching ? glitchColor : curLayer * pulse;
-        layer.a = 1f;
+        layer.a = 1f - curBackdrop; // backdrop 이 보이는 만큼 산 레이어는 사라짐
         Color sky = (glitching ? Color.Lerp(curSky, glitchColor, 0.5f) : curSky * pulse);
         sky.a = 1f;
 
@@ -164,6 +172,7 @@ public class ZoneVisualController : MonoBehaviour
         {
             Color c = curCloud;
             if (glitching) c.a *= 0.3f;
+            c.a *= 1f - curBackdrop;
             clouds.SetTint(c);
         }
         if (skyCamera != null)
@@ -173,5 +182,37 @@ public class ZoneVisualController : MonoBehaviour
             skyCamera.backgroundColor = s;
         }
         if (background != null) background.SetExternalZoneColor(target.gridColor);
+
+        if (backdropRenderer != null)
+        {
+            bool show = curBackdrop > 0.001f && backdropRenderer.sprite != null;
+            backdropRenderer.enabled = show;
+            if (show)
+            {
+                // backdrop 이미지는 원래 색 그대로, 일렁임/글리치만 적용
+                Color b = glitching ? Color.Lerp(Color.white, glitchColor, 0.6f) : Color.white * pulse;
+                b.a = curBackdrop;
+                backdropRenderer.color = b;
+                FitBackdropToCamera();
+            }
+        }
+    }
+
+    /// <summary>backdrop 이미지가 화면을 빈틈없이 덮도록 크기 조절 (비율 유지, 넘치는 쪽은 잘림)</summary>
+    private void FitBackdropToCamera()
+    {
+        var cam = skyCamera != null ? skyCamera : Camera.main;
+        var sprite = backdropRenderer.sprite;
+        if (cam == null || !cam.orthographic || sprite == null) return;
+
+        float viewH = cam.orthographicSize * 2f;
+        float viewW = viewH * cam.aspect;
+        Vector2 size = sprite.bounds.size;
+        if (size.x <= 0f || size.y <= 0f) return;
+
+        float s = Mathf.Max(viewW / size.x, viewH / size.y) * 1.02f;
+        Transform t = backdropRenderer.transform;
+        Vector3 parentScale = t.parent != null ? t.parent.lossyScale : Vector3.one;
+        t.localScale = new Vector3(s / Mathf.Max(0.0001f, parentScale.x), s / Mathf.Max(0.0001f, parentScale.y), 1f);
     }
 }

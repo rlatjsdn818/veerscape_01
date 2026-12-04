@@ -20,6 +20,13 @@ public class Shard : MonoBehaviour
     [Tooltip("상하 부유 주기 속도")]
     public float floatFrequency = 3.5f;
 
+    [Header("Glow")]
+    public Color glowColor = new Color(1f, 0.85f, 0.2f, 0.9f);
+    [Tooltip("샤드 크기 대비 글로우 지름")]
+    public float glowSize = 3.2f;
+    public float glowPulseSpeed = 4f;
+    [Range(0f, 0.5f)] public float glowPulseAmount = 0.12f;
+
     [Header("Pickup")]
     [Tooltip("플레이어 중심과 샤드 중심 사이 거리가 이 값 이하면 획득 (콜라이더보다 넉넉한 판정)")]
     public float pickupRadius = 0.9f;
@@ -35,6 +42,9 @@ public class Shard : MonoBehaviour
     private Vector3 lastPlayerPos;
     private bool hasLastPlayerPos;
 
+    private SpriteRenderer glow;
+    private float glowBaseSize;
+
     private float startY;
     private float floatPhase;
     private bool isCollected = false;
@@ -44,6 +54,35 @@ public class Shard : MonoBehaviour
         startY = transform.position.y;
         // 여러 샤드가 동시에 로봇처럼 똑같이 움직이지 않도록 랜덤 위상 부여
         floatPhase = Random.Range(0f, Mathf.PI * 2f);
+        CreateGlow();
+    }
+
+    /// <summary>샤드 뒤에 노란 글로우를 깝니다 (원형이라 회전해도 모양 변화 없음)</summary>
+    private void CreateGlow()
+    {
+        var body = GetComponentInChildren<SpriteRenderer>();
+        var go = new GameObject("ShardGlow");
+        go.layer = gameObject.layer;
+        go.transform.SetParent(transform, false);
+        glow = go.AddComponent<SpriteRenderer>();
+        glow.sprite = ShieldVisual.SoftGlowSprite;
+        glow.color = glowColor;
+
+        float size = 1f;
+        if (body != null)
+        {
+            glow.sortingLayerID = body.sortingLayerID;
+            glow.sortingOrder = body.sortingOrder - 1;
+            // 로컬 공간 기준 샤드 크기
+            if (body.sprite != null)
+            {
+                Vector3 s = body.sprite.bounds.size;
+                Vector3 bodyScale = body.transform == transform ? Vector3.one : body.transform.localScale;
+                size = Mathf.Max(s.x * bodyScale.x, s.y * bodyScale.y);
+            }
+        }
+        glowBaseSize = size * glowSize;
+        go.transform.localScale = new Vector3(glowBaseSize, glowBaseSize, 1f);
     }
 
     void Update()
@@ -63,6 +102,13 @@ public class Shard : MonoBehaviour
         // 2. 부드러운 상하 부유 운동 (플로팅)
         float newY = startY + Mathf.Sin(Time.time * floatFrequency + floatPhase) * floatAmplitude;
         transform.position = new Vector3(transform.position.x, newY, transform.position.z);
+
+        // 글로우 맥박
+        if (glow != null)
+        {
+            float p = 1f + Mathf.Sin(Time.time * glowPulseSpeed + floatPhase) * glowPulseAmount;
+            glow.transform.localScale = new Vector3(glowBaseSize * p, glowBaseSize * p, 1f);
+        }
 
         // 3. 넉넉한 거리 판정 (회전하는 삼각형 콜라이더 모서리 사이로 빠져나가거나, 빠른 이동으로 지나치는 경우 보완)
         if (CheckPickup()) return;

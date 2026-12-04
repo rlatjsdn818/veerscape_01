@@ -9,6 +9,17 @@ public static class ShieldVisual
 
     private static Sprite glowSprite;
     private static Sprite iconSprite;
+    private static Sprite softGlowSprite;
+
+    /// <summary>흰색 부드러운 원형 글로우 (중심이 가장 밝고 바깥으로 사라짐). 샤드 등 작은 오브젝트용</summary>
+    public static Sprite SoftGlowSprite
+    {
+        get
+        {
+            if (softGlowSprite == null) softGlowSprite = BuildSoft(128);
+            return softGlowSprite;
+        }
+    }
 
     /// <summary>흰색 원형 글로우 (지름 1 유닛). 공 가장자리(반지름 0.5 지점)가 가장 밝고 바깥으로 퍼짐. 색은 SpriteRenderer.color 로 입힘</summary>
     public static Sprite GlowSprite
@@ -60,6 +71,35 @@ public static class ShieldVisual
                 }
 
                 c.a = Mathf.Clamp01(a);
+                pixels[y * size + x] = c;
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply(false, true);
+
+        var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        sprite.hideFlags = HideFlags.DontSave;
+        return sprite;
+    }
+
+    private static Sprite BuildSoft(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        tex.hideFlags = HideFlags.DontSave;
+
+        var pixels = new Color32[size * size];
+        float half = size * 0.5f;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float t = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                var c = Color.white;
+                c.a = t * t * (3f - 2f * t); // 부드럽게 퍼지는 감쇠
                 pixels[y * size + x] = c;
             }
         }
