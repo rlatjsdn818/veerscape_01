@@ -2,13 +2,13 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 소모형 아이템 "Shield" 보유 개수 (최대 3개). PlayerPrefs 에 저장됩니다.
+/// 소모형 아이템 "Shield" 보유 개수 (최대 5개). PlayerPrefs 에 저장됩니다.
 /// 상점에서 사면 바로 장착(보유 = 장착)되고, 장애물에 부딪혀 막아낼 때마다 1개 소모됩니다.
 /// </summary>
 public static class ShieldInventory
 {
     private const string PrefKey = "ShieldCount";
-    public const int Max = 3;
+    public const int Max = 5;
 
     /// <summary>보유(장착) 개수가 바뀌었을 때 (새 개수)</summary>
     public static event Action<int> OnChanged;

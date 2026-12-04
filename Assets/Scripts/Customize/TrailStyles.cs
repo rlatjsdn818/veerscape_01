@@ -14,6 +14,8 @@ public static class TrailStyles
     public const string Electric = "electric";
     public const string Rainbow = "rainbow";
     public const string Hearts = "hearts";
+    public const string Melody = "melody";
+    public const string Money = "money";
 
     public readonly struct Info
     {
@@ -30,6 +32,8 @@ public static class TrailStyles
         new Info(Electric, "Electric"),
         new Info(Rainbow,  "Rainbow"),
         new Info(Hearts,   "Hearts"),
+        new Info(Melody,   "Melody"),
+        new Info(Money,    "Money"),
     };
 
     public static bool IsValid(string id)
@@ -86,6 +90,7 @@ public static class TrailAssets
 {
     private static Texture2D softDot;
     private static Texture2D heart;
+    private static Texture2D note, doubleNote, banknote;
     private static Material lineMaterial;
     private static readonly Dictionary<Texture2D, Material> particleMaterials = new Dictionary<Texture2D, Material>();
     private static readonly Dictionary<string, Sprite> previews = new Dictionary<string, Sprite>();
@@ -185,6 +190,127 @@ public static class TrailAssets
         }
     }
 
+    /// <summary>8분음표 (흰색, 파티클 색으로 물들임)</summary>
+    public static Texture2D Note => note != null ? note : (note = ShapeTexture("Note", 64, NotePixel));
+
+    /// <summary>빔으로 이어진 16분음표 두 개 (흰색)</summary>
+    public static Texture2D DoubleNote => doubleNote != null ? doubleNote : (doubleNote = ShapeTexture("DoubleNote", 64, DoubleNotePixel));
+
+    /// <summary>초록색 지폐 (텍스처 자체에 색이 있음)</summary>
+    public static Texture2D Banknote => banknote != null ? banknote : (banknote = ShapeTexture("Banknote", 96, BanknotePixel));
+
+    private static Texture2D ShapeTexture(string name, int n, Func<float, float, Color> pixel)
+    {
+        var tex = NewTexture(n, name);
+        var px = new Color[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+            px[y * n + x] = Supersample(pixel, (x + 0.5f) / n, (y + 0.5f) / n, 1f / n);
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    /// <summary>4x4 슈퍼샘플링 (가장자리 부드럽게). 색은 알파 가중 평균</summary>
+    private static Color Supersample(Func<float, float, Color> pixel, float u, float v, float cell)
+    {
+        Color sum = Color.clear;
+        float a = 0f;
+        for (int sy = 0; sy < 4; sy++)
+        for (int sx = 0; sx < 4; sx++)
+        {
+            Color c = pixel(u + ((sx + 0.5f) / 4f - 0.5f) * cell, v + ((sy + 0.5f) / 4f - 0.5f) * cell);
+            sum += c * c.a;
+            a += c.a;
+        }
+        if (a <= 0f) return Color.clear;
+        Color o = sum / a;
+        o.a = a / 16f;
+        return o;
+    }
+
+    private static bool InEllipse(float u, float v, float cx, float cy, float rx, float ry, float angleDeg)
+    {
+        float r = angleDeg * Mathf.Deg2Rad;
+        float dx = u - cx, dy = v - cy;
+        float x = dx * Mathf.Cos(r) + dy * Mathf.Sin(r);
+        float y = -dx * Mathf.Sin(r) + dy * Mathf.Cos(r);
+        return (x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1f;
+    }
+
+    private static bool InRect(float u, float v, float x0, float y0, float x1, float y1)
+        => u >= x0 && u <= x1 && v >= y0 && v <= y1;
+
+    private static Color NotePixel(float u, float v)
+    {
+        bool head = InEllipse(u, v, 0.37f, 0.24f, 0.17f, 0.115f, 25f);
+        bool stem = InRect(u, v, 0.475f, 0.25f, 0.54f, 0.9f);
+        // 깃발: 줄기 꼭대기에서 오른쪽 아래로 휘어지며 가늘어짐
+        bool flag = false;
+        if (u >= 0.53f && u <= 0.8f)
+        {
+            float t = (u - 0.53f) / 0.27f;
+            float top = 0.9f - 0.2f * t - 0.18f * t * t;
+            float thick = Mathf.Lerp(0.17f, 0.05f, t);
+            flag = v <= top && v >= top - thick;
+        }
+        return head || stem || flag ? Color.white : Color.clear;
+    }
+
+    private static Color DoubleNotePixel(float u, float v)
+    {
+        bool head1 = InEllipse(u, v, 0.22f, 0.2f, 0.14f, 0.095f, 25f);
+        bool head2 = InEllipse(u, v, 0.7f, 0.3f, 0.14f, 0.095f, 25f);
+        bool stem1 = InRect(u, v, 0.305f, 0.21f, 0.36f, 0.8f);
+        bool stem2 = InRect(u, v, 0.785f, 0.31f, 0.84f, 0.88f);
+        // 두 줄기 꼭대기를 잇는 빔 2줄 (16분음표)
+        bool beam = false;
+        if (u >= 0.305f && u <= 0.84f)
+        {
+            float t = (u - 0.305f) / (0.84f - 0.305f);
+            float top = Mathf.Lerp(0.8f, 0.88f, t);
+            beam = (v <= top && v >= top - 0.09f) || (v <= top - 0.15f && v >= top - 0.22f);
+        }
+        return head1 || head2 || stem1 || stem2 || beam ? Color.white : Color.clear;
+    }
+
+    private static Color BanknotePixel(float u, float v)
+    {
+        // 지폐 = 가로로 긴 직사각형 (텍스처 가운데 띠)
+        const float x0 = 0.03f, x1 = 0.97f, y0 = 0.26f, y1 = 0.74f;
+        if (!InRect(u, v, x0, y0, x1, y1)) return Color.clear;
+
+        var dark = new Color(0.12f, 0.42f, 0.18f, 1f);
+        var body = new Color(0.42f, 0.78f, 0.38f, 1f);
+        var light = new Color(0.68f, 0.92f, 0.58f, 1f);
+
+        float edge = Mathf.Min(Mathf.Min(u - x0, x1 - u), Mathf.Min(v - y0, y1 - v));
+        if (edge < 0.035f) return dark;                       // 바깥 테두리
+        if (edge > 0.06f && edge < 0.075f) return dark;       // 안쪽 장식선
+
+        // 가운데 초상화 자리 (타원) + 테두리
+        float ex = (u - 0.5f) / 0.15f, ey = (v - 0.5f) / 0.17f;
+        float e = ex * ex + ey * ey;
+        if (e <= 1f)
+        {
+            if (e > 0.72f) return dark;
+            // 가운데 "$" 대신 단순한 세로 막대 + 원 (작은 크기에서도 읽히도록)
+            if (Mathf.Abs(u - 0.5f) < 0.018f && Mathf.Abs(v - 0.5f) < 0.13f) return dark;
+            float sx = (u - 0.5f) / 0.07f, sy = (v - 0.5f) / 0.08f;
+            float s = sx * sx + sy * sy;
+            if (s > 0.55f && s < 1f) return dark;
+            return light;
+        }
+
+        // 양쪽 모서리 숫자 자리 (작은 원)
+        foreach (var c in new[] { new Vector2(0.15f, 0.62f), new Vector2(0.85f, 0.38f) })
+        {
+            float dx = (u - c.x) / 0.05f, dy = (v - c.y) / 0.055f;
+            if (dx * dx + dy * dy <= 1f) return dark;
+        }
+        return body;
+    }
+
     private static bool InsideHeart(float x, float y)
     {
         // (x² + y² - 1)³ - x² y³ <= 0
@@ -268,6 +394,22 @@ public static class TrailAssets
                 DrawHeart(px, 40f, 100f, 11f, new Color(1f, 0.5f, 0.75f, 0.6f));
                 break;
 
+            case TrailStyles.Melody:
+                DrawStreak(px, 20f, u => Color.Lerp(new Color(1f, 0.72f, 0.1f), new Color(1f, 0.95f, 0.45f), u), null, u => u * 0.9f,
+                           wobble: 14f, wobbleFreq: 1.5f);
+                DrawShape(px, NotePixel, 62f, 176f, 52f, -12f, new Color(1f, 0.82f, 0.2f, 0.8f));
+                DrawShape(px, DoubleNotePixel, 118f, 70f, 66f, 8f, new Color(1f, 0.88f, 0.3f, 0.95f));
+                DrawShape(px, NotePixel, 150f, 186f, 44f, 10f, new Color(1f, 0.93f, 0.5f, 1f));
+                break;
+
+            case TrailStyles.Money:
+                DrawStreak(px, 22f, u => Color.Lerp(new Color(0.15f, 0.5f, 0.22f), new Color(0.5f, 0.9f, 0.45f), u), null, u => u * 0.85f);
+                DrawShape(px, BanknotePixel, 66f, 178f, 78f, 22f, Color.white);
+                DrawShape(px, BanknotePixel, 120f, 74f, 92f, -18f, Color.white);
+                DrawShape(px, BanknotePixel, 36f, 92f, 56f, 55f, new Color(1f, 1f, 1f, 0.7f));
+                DrawShape(px, BanknotePixel, 152f, 190f, 60f, -40f, Color.white);
+                break;
+
             default:
                 // 회색 카드 위에서도 보이도록 어두운 테두리를 먼저 깔고 흰 줄기
                 DrawStreak(px, 30f, u => new Color(0.35f, 0.35f, 0.4f), null, u => u * 0.55f);
@@ -323,6 +465,26 @@ public static class TrailAssets
             float a = Mathf.Clamp01(r - d + 0.5f);
             if (a <= 0f) continue;
             Color c = col; c.a *= a;
+            Blend(px, x, y, c);
+        }
+    }
+
+    /// <summary>(u,v)∈[0,1] 모양 함수를 cx,cy 중심, size 크기, angle 회전으로 그림 (tint 곱함)</summary>
+    private static void DrawShape(Color[] px, Func<float, float, Color> shape, float cx, float cy, float size, float angleDeg, Color tint)
+    {
+        float r = angleDeg * Mathf.Deg2Rad, cos = Mathf.Cos(r), sin = Mathf.Sin(r);
+        float half = size * 0.75f;
+        for (int y = Mathf.FloorToInt(cy - half); y <= Mathf.CeilToInt(cy + half); y++)
+        for (int x = Mathf.FloorToInt(cx - half); x <= Mathf.CeilToInt(cx + half); x++)
+        {
+            // 화면 → 모양 로컬 (역회전)
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+            float lx = dx * cos + dy * sin, ly = -dx * sin + dy * cos;
+            float u = lx / size + 0.5f, v = ly / size + 0.5f;
+            if (u < -0.05f || u > 1.05f || v < -0.05f || v > 1.05f) continue;
+            Color c = Supersample(shape, u, v, 1f / size);
+            if (c.a <= 0f) continue;
+            c *= tint;
             Blend(px, x, y, c);
         }
     }

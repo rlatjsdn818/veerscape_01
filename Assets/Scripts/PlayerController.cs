@@ -70,6 +70,14 @@ public class PlayerController : MonoBehaviour
     // 바닥/천장에 닿아도 바뀌지 않으며, 플레이어가 클릭할 때만 반전됩니다.
     private int gravityDirection = -1;
 
+    [Header("Death Shatter")]
+    [Tooltip("사망 시 공을 몇 x 몇 조각으로 깨뜨릴지")]
+    [Min(1)] public int deathShatterGrid = 4;
+    [Tooltip("파편이 튀어나가는 속도")]
+    public float deathShatterSpeed = 6f;
+    [Tooltip("파편이 사라지기까지의 시간(초)")]
+    public float deathShatterLifetime = 0.9f;
+
     private bool isDead = false;
     private GameManager gm;
     private float playStartTime;
@@ -312,6 +320,15 @@ public class PlayerController : MonoBehaviour
 
         // 사망 영역 (ObstacleKillZone) 충돌 체크: 킬존 접촉 시 즉시 사망
         var killZone = other.GetComponent<ObstacleKillZone>();
+
+        // Fever 중: 닿는 장애물을 모두 부수며 통과
+        var fever = FeverSystem.Instance;
+        if (killZone != null && fever != null && fever.IsFever)
+        {
+            fever.BreakObstacle(other, transform.position);
+            return;
+        }
+
         if (killZone != null && !gm.IsInvincible)
         {
             // 쉴드가 있으면 죽지 않고 장애물을 깨뜨림
@@ -330,6 +347,11 @@ public class PlayerController : MonoBehaviour
         if (isDead || isEntering) return;
         isDead = true;
         if (VFXManager.Instance != null) VFXManager.Instance.SpawnDeathEffect(transform.position);
+
+        // 공 본체를 조각내서 흩뿌림 (화면 스크롤은 멈추므로 scrollSpeed 0)
+        var body = GetComponent<SpriteRenderer>();
+        if (body != null && body.enabled)
+            ObstacleShatter.ShatterRenderer(body, transform.position, deathShatterGrid, deathShatterSpeed, deathShatterLifetime, 0f);
 
         SetSpriteVisibility(false);
         gm.EndGame();

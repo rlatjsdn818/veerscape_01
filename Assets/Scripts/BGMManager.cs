@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System.Collections.Generic;
 
 /// <summary>
 /// 배경음악(BGM) 전용 매니저.
@@ -7,6 +8,7 @@ using System.Collections;
 /// - 타이틀/게임 시작 시 FadeIn.
 /// - 게임 오버(죽음) 시 FadeOut 후 정지.
 /// - 재시작/타이틀 복귀 시 다시 FadeIn.
+/// - 단계(zone)별 전용 곡이 있으면 그 단계에 들어갈 때 페이드로 교체 (예: VOID → Rotting Flesh Ambience).
 /// </summary>
 public class BGMManager : MonoBehaviour
 {
@@ -15,6 +17,20 @@ public class BGMManager : MonoBehaviour
     [Header("Audio Clip")]
     [Tooltip("재생할 배경음악 클립")]
     public AudioClip bgmClip;
+
+    [System.Serializable]
+    public class ZoneTrack
+    {
+        [Tooltip("단계 이름 (DifficultyProfile 의 zoneName)")]
+        public string zoneName;
+        public AudioClip clip;
+    }
+
+    [Header("Zone Tracks")]
+    [Tooltip("이 단계에 들어가면 기본 BGM 대신 재생할 곡")]
+    public List<ZoneTrack> zoneTracks = new List<ZoneTrack>();
+    [Tooltip("단계 곡 전환 시간 (초, 앞 절반 페이드아웃 + 뒤 절반 페이드인)")]
+    public float zoneFadeDuration = 2f;
 
     [Header("Volume")]
     [Tooltip("배경음악 최대 볼륨")]
@@ -96,6 +112,8 @@ public class BGMManager : MonoBehaviour
             gm.OnGameStart += HandleGameStart;
             gm.OnGameOver -= HandleGameOver;
             gm.OnGameOver += HandleGameOver;
+            gm.OnZoneChanged -= HandleZoneChanged;
+            gm.OnZoneChanged += HandleZoneChanged;
         }
     }
 
@@ -106,12 +124,78 @@ public class BGMManager : MonoBehaviour
         {
             gm.OnGameStart -= HandleGameStart;
             gm.OnGameOver -= HandleGameOver;
+            gm.OnZoneChanged -= HandleZoneChanged;
         }
     }
 
     void HandleGameStart()
     {
+        // 이전 판이 단계 곡(VOID 등)에서 끝났으면 기본 BGM 으로 되돌림
+        if (bgmClip != null && audioSource.clip != bgmClip)
+        {
+            if (currentFade != null) StopCoroutine(currentFade);
+            currentFade = null;
+            audioSource.Stop();
+            audioSource.volume = 0f;
+            audioSource.clip = bgmClip;
+        }
         FadeIn();
+    }
+
+    void HandleZoneChanged(string zoneName)
+    {
+        var gm = GameManager.Instance;
+        if (gm != null && gm.CurrentState != GameManager.GameState.Playing) return;
+        SwitchTo(ClipForZone(zoneName), zoneFadeDuration);
+    }
+
+    private AudioClip ClipForZone(string zoneName)
+    {
+        foreach (var t in zoneTracks)
+        {
+            if (t != null && t.clip != null && string.Equals(t.zoneName, zoneName, System.StringComparison.OrdinalIgnoreCase))
+                return t.clip;
+        }
+        return bgmClip;
+    }
+
+    /// <summary>현재 곡을 페이드아웃하고 다른 곡으로 페이드인 (같은 곡이면 무시)</summary>
+    public void SwitchTo(AudioClip clip, float duration)
+    {
+        if (clip == null) return;
+        if (audioSource.clip == clip && audioSource.isPlaying) return;
+        if (currentFade != null) StopCoroutine(currentFade);
+        currentFade = StartCoroutine(Crossfade(clip, duration));
+    }
+
+    private IEnumerator Crossfade(AudioClip clip, float duration)
+    {
+        float half = Mathf.Max(0.01f, duration * 0.5f);
+        if (audioSource.isPlaying)
+        {
+            float startVol = audioSource.volume;
+            float t = 0f;
+            while (t < half)
+            {
+                t += Time.unscaledDeltaTime;
+                audioSource.volume = Mathf.Lerp(startVol, 0f, t / half);
+                yield return null;
+            }
+        }
+        audioSource.Stop();
+        audioSource.clip = clip;
+        audioSource.volume = 0f;
+        audioSource.Play();
+
+        float e = 0f;
+        while (e < half)
+        {
+            e += Time.unscaledDeltaTime;
+            audioSource.volume = Mathf.Lerp(0f, maxVolume, e / half);
+            yield return null;
+        }
+        audioSource.volume = maxVolume;
+        currentFade = null;
     }
 
     void HandleGameOver()

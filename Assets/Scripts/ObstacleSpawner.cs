@@ -21,13 +21,31 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("공중 작은 회전 가시 전용 프리팹 (기존 빨간 삼각 가시, 미할당 시 자동 탐색)")]
     [SerializeField] private GameObject spinningSpikePrefab;
 
+    [Tooltip("톱니바퀴 가운데에 플레이어를 쳐다보는 눈을 붙일 단계 이름")]
+    [SerializeField] private string[] sawEyeZones = { "VOID" };
+
+    [Tooltip("장애물 가장자리와 가장자리 사이의 최소 빈 공간 (월드 단위). 패턴끼리, 그리고 한 패턴 안의 톱니/작은 가시끼리 다닥다닥 붙어 길이 막히지 않도록 보장")]
+    [SerializeField] private float minClearGap = 2.6f;
+
     private GameManager gm;
     private float spawnTimer;
 
-    private float SPAWN_X
-    {
-        get { return Camera.main != null ? Camera.main.transform.position.x + 20f : 15f; }
-    }
+    // 직전 패턴의 가장 오른쪽 가장자리 (장애물 폭 포함). 다음 패턴의 왼쪽 가장자리는 여기서 minClearGap 이상 떨어짐
+    private float lastRightEdge = float.MinValue;
+
+    // 이번 패턴에서 생성한 장애물 (중심 X 기준 반폭) → 패턴 전체를 겹치지 않게 밀어냄
+    private struct Placed { public Transform t; public float halfWidth; }
+    private readonly List<Placed> pending = new List<Placed>();
+
+    // 장애물 반폭 (Near Miss 영역 기준, 월드 단위, 크기 1일 때)
+    private const float SAW_HALF_WIDTH = 1.35f;
+    private const float SMALL_SPIKE_HALF_WIDTH = 0.8f;
+    private const float BIG_SPIKE_HALF_WIDTH = 0.65f;
+
+    private float CameraSpawnX => Camera.main != null ? Camera.main.transform.position.x + 20f : 15f;
+
+    /// <summary>패턴 시작 X (화면 앞 스폰 지점). 직전 패턴과 겹치면 스폰 후 뒤로 밀어냄</summary>
+    private float SPAWN_X => CameraSpawnX;
     private const float TOP_BOUND = 4.2f;
     private const float BOTTOM_BOUND = -4.2f;
 
@@ -85,6 +103,8 @@ public class ObstacleSpawner : MonoBehaviour
     void ResetSpawner()
     {
         spawnTimer = 2.0f;
+        lastRightEdge = float.MinValue;
+        pending.Clear();
     }
 
     void Update()
@@ -94,18 +114,64 @@ public class ObstacleSpawner : MonoBehaviour
 #if UNITY_EDITOR || DEBUG
         // [디버그] F8: 날아오는 가시 즉시 생성
         if (Input.GetKeyDown(KeyCode.F8)) SpawnFlyingSpike(DifficultyConfig.GetTier(gm.Distance));
+        // [디버그] F7: 톱니바퀴 즉시 생성
+        if (Input.GetKeyDown(KeyCode.F7)) { SpawnSawBlade(DifficultyConfig.GetTier(gm.Distance)); pending.Clear(); }
 #endif
 
         spawnTimer -= Time.deltaTime;
         if (spawnTimer <= 0f)
         {
+            // 직전 패턴이 아직 스폰 지점 앞을 차지하고 있으면 잠깐 대기 (겹쳐 놓아서 길이 막히는 것 방지)
+            if (lastRightEdge + minClearGap > CameraSpawnX + 0.5f)
+            {
+                spawnTimer = 0.05f;
+                return;
+            }
+
+            pending.Clear();
             float extraDistance = SpawnPattern();
+            CommitPattern();
             var tier = DifficultyConfig.GetTier(gm.Distance);
 
             float speed = Mathf.Max(gm.CurrentScrollSpeed, 1f);
             // 복합 패턴 후의 딜레이를 0.55배로 축소하여 빈 구간 없이 긴장감 유지
             spawnTimer = Random.Range(tier.spawnIntervalMin, tier.spawnIntervalMax) + (extraDistance / speed * 0.55f);
         }
+    }
+
+    /// <summary>
+    /// 이번 패턴의 왼쪽 가장자리가 직전 패턴의 오른쪽 가장자리에서 minClearGap 이상 떨어지도록
+    /// 패턴 전체를 오른쪽으로 밀고, 이번 패턴의 오른쪽 가장자리를 기록.
+    /// (날아오는 가시는 움직이므로 등록하지 않아 자리를 차지하지 않음)
+    /// </summary>
+    void CommitPattern()
+    {
+        if (pending.Count == 0) return;
+
+        float left = float.MaxValue, right = float.MinValue;
+        foreach (var p in pending)
+        {
+            if (p.t == null) continue;
+            float x = p.t.position.x;
+            left = Mathf.Min(left, x - p.halfWidth);
+            right = Mathf.Max(right, x + p.halfWidth);
+        }
+        if (left == float.MaxValue) { pending.Clear(); return; }
+
+        float shift = lastRightEdge + minClearGap - left;
+        if (shift > 0f)
+        {
+            foreach (var p in pending)
+                if (p.t != null) p.t.position += new Vector3(shift, 0f, 0f);
+            right += shift;
+        }
+        lastRightEdge = right;
+        pending.Clear();
+    }
+
+    void Register(GameObject root, float halfWidth)
+    {
+        if (root != null) pending.Add(new Placed { t = root.transform, halfWidth = halfWidth });
     }
 
     float SpawnPattern()
@@ -211,8 +277,10 @@ public class ObstacleSpawner : MonoBehaviour
         if (Random.value < 0.40f)
         {
             float targetY2 = yPositions[Random.Range(0, yPositions.Length)];
-            SpawnSingleSmallSpike(targetPrefab, SPAWN_X + 2.0f, targetY2, smallSize, tier.zoneName);
-            return 2.0f;
+            // 가장자리 사이에 minClearGap 만큼 빈 공간
+            float offset = SMALL_SPIKE_HALF_WIDTH * smallSize * 2f + minClearGap;
+            SpawnSingleSmallSpike(targetPrefab, SPAWN_X + offset, targetY2, smallSize, tier.zoneName);
+            return offset;
         }
 
         return 0f;
@@ -222,6 +290,7 @@ public class ObstacleSpawner : MonoBehaviour
     {
         GameObject root = Instantiate(targetPrefab, new Vector3(x, y, 0f), Quaternion.identity);
         root.transform.localScale = new Vector3(size, size, 1.0f);
+        Register(root, SMALL_SPIKE_HALF_WIDTH * size);
 
         var obs = root.GetComponent<Obstacle>();
         if (obs != null)
@@ -287,8 +356,10 @@ public class ObstacleSpawner : MonoBehaviour
         if (Random.value < 0.45f)
         {
             float targetY2 = yPositions[Random.Range(0, yPositions.Length)];
-            SpawnSingleSaw(targetPrefab, SPAWN_X + 2.2f, targetY2, sawSize, tier.zoneName);
-            return 2.2f;
+            // 톱니끼리 다닥다닥 붙지 않게: 가장자리 사이에 minClearGap 만큼 빈 공간
+            float offset = SAW_HALF_WIDTH * sawSize * 2f + minClearGap;
+            SpawnSingleSaw(targetPrefab, SPAWN_X + offset, targetY2, sawSize, tier.zoneName);
+            return offset;
         }
 
         return 0f;
@@ -298,6 +369,7 @@ public class ObstacleSpawner : MonoBehaviour
     {
         GameObject root = Instantiate(targetPrefab, new Vector3(x, y, 0f), Quaternion.identity);
         root.transform.localScale = new Vector3(size, size, 1.0f);
+        Register(root, SAW_HALF_WIDTH * size);
 
         var obs = root.GetComponent<Obstacle>();
         if (obs != null)
@@ -311,6 +383,10 @@ public class ObstacleSpawner : MonoBehaviour
             }
         }
         ApplyColor(root, zoneName);
+
+        if (sawEyeZones != null && System.Array.Exists(sawEyeZones,
+                z => string.Equals(z, zoneName, System.StringComparison.OrdinalIgnoreCase)))
+            root.AddComponent<SawEye>();
     }
 
     /// <summary>
@@ -322,6 +398,7 @@ public class ObstacleSpawner : MonoBehaviour
 
         GameObject root = Instantiate(prefab, position, rotation);
         root.transform.localScale = scale;
+        Register(root, BIG_SPIKE_HALF_WIDTH);
 
         var obs = root.GetComponent<Obstacle>();
         if (obs != null)

@@ -53,6 +53,7 @@ public class TrailController : MonoBehaviour
         if (gm != null)
         {
             gm.OnGameStart += HandleGameStart;
+            gm.OnGameOver += HandleGameOver;
         }
 
         TrailStyleManager.OnStyleChanged += ApplyStyle;
@@ -65,6 +66,7 @@ public class TrailController : MonoBehaviour
         if (gm != null)
         {
             gm.OnGameStart -= HandleGameStart;
+            gm.OnGameOver -= HandleGameOver;
         }
         TrailStyleManager.OnStyleChanged -= ApplyStyle;
     }
@@ -73,6 +75,22 @@ public class TrailController : MonoBehaviour
     {
         if (trail != null)
         {
+            trail.Clear();
+            trail.emitting = true;
+        }
+        foreach (var ps in effectParticles)
+        {
+            if (ps != null) ps.Clear(true);
+        }
+        HideBolts();
+    }
+
+    /// <summary>사망 시 트레일과 트레일 이펙트를 즉시 없앰</summary>
+    void HandleGameOver()
+    {
+        if (trail != null)
+        {
+            trail.emitting = false;
             trail.Clear();
         }
         foreach (var ps in effectParticles)
@@ -132,6 +150,8 @@ public class TrailController : MonoBehaviour
             case TrailStyles.Electric: SetupElectric(); break;
             case TrailStyles.Rainbow: SetupRainbow(); break;
             case TrailStyles.Hearts: SetupHearts(); break;
+            case TrailStyles.Melody: SetupMelody(); break;
+            case TrailStyles.Money: SetupMoney(); break;
             default: activeStyle = TrailStyles.Default; break;
         }
     }
@@ -272,6 +292,79 @@ public class TrailController : MonoBehaviour
         SetSizeOverLifetime(hearts, new AnimationCurve(
             new Keyframe(0f, 0.3f), new Keyframe(0.15f, 1.1f), new Keyframe(0.3f, 1f), new Keyframe(1f, 0f)));
         hearts.Play();
+    }
+
+    private void SetupMelody()
+    {
+        trail.colorGradient = MakeGradient(
+            new[] { Key(1f, 0.97f, 0.6f, 0f), Key(1f, 0.85f, 0.25f, 0.35f), Key(1f, 0.68f, 0.08f, 1f) },
+            new[] { Alpha(0.95f, 0f), Alpha(0.6f, 0.45f), Alpha(0f, 1f) });
+        trail.widthMultiplier = originalWidthMultiplier * 0.6f;
+
+        // 음표가 둥실둥실 물결치며 떠오름
+        foreach (var (tex, rate) in new[] { (TrailAssets.Note, 1.2f), (TrailAssets.DoubleNote, 0.8f) })
+        {
+            var notes = CreateParticles("MelodyNotes_" + tex.name, tex, 3);
+            var m = notes.main;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.5f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.42f);
+            m.startRotation = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.8f, 0.15f), new Color(1f, 0.95f, 0.5f));
+            m.gravityModifier = -0.06f; // 살짝 떠오름
+            SetEmission(notes, rate, 0.25f);
+
+            var noise = notes.noise; // 선율처럼 흔들흔들
+            noise.enabled = true;
+            noise.strength = 0.6f;
+            noise.frequency = 0.8f;
+            noise.scrollSpeed = 0.6f;
+            noise.damping = true;
+
+            SetColorOverLifetime(notes, MakeGradient(
+                new[] { Key(1f, 1f, 1f, 0f), Key(1f, 1f, 1f, 1f) },
+                new[] { Alpha(1f, 0f), Alpha(1f, 0.6f), Alpha(0f, 1f) }));
+            SetSizeOverLifetime(notes, new AnimationCurve(
+                new Keyframe(0f, 0.3f), new Keyframe(0.15f, 1.1f), new Keyframe(0.3f, 1f), new Keyframe(1f, 0.6f)));
+            notes.Play();
+        }
+    }
+
+    private void SetupMoney()
+    {
+        trail.colorGradient = MakeGradient(
+            new[] { Key(0.7f, 1f, 0.6f, 0f), Key(0.35f, 0.8f, 0.35f, 0.35f), Key(0.12f, 0.45f, 0.18f, 1f) },
+            new[] { Alpha(0.9f, 0f), Alpha(0.55f, 0.45f), Alpha(0f, 1f) });
+        trail.widthMultiplier = originalWidthMultiplier * 0.75f;
+
+        // 흩뿌려지는 지폐: 사방으로 튀었다가 빙글빙글 돌며 떨어짐
+        var bills = CreateParticles("MoneyBills", TrailAssets.Banknote, 3);
+        var m = bills.main;
+        m.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+        m.startSpeed = new ParticleSystem.MinMaxCurve(1f, 2.6f);
+        m.startSize = new ParticleSystem.MinMaxCurve(0.38f, 0.55f);
+        m.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        m.startColor = Color.white; // 텍스처 자체 색 사용
+        m.gravityModifier = 0.35f;  // 팔랑팔랑 떨어짐
+        SetEmission(bills, 2.2f, 0.25f);
+
+        var rot = bills.rotationOverLifetime;
+        rot.enabled = true;
+        rot.z = new ParticleSystem.MinMaxCurve(-4f, 4f);
+
+        // 지폐가 뒤집히듯 가로 폭이 출렁임
+        var sol = bills.sizeOverLifetime;
+        sol.enabled = true;
+        sol.separateAxes = true;
+        sol.x = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, 1f), new Keyframe(0.2f, 0.25f), new Keyframe(0.4f, 1f), new Keyframe(0.6f, 0.25f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0.4f)));
+        sol.y = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0.6f)));
+        sol.z = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Constant(0f, 1f, 1f));
+
+        SetColorOverLifetime(bills, MakeGradient(
+            new[] { Key(1f, 1f, 1f, 0f), Key(1f, 1f, 1f, 1f) },
+            new[] { Alpha(1f, 0f), Alpha(1f, 0.7f), Alpha(0f, 1f) }));
+        bills.Play();
     }
 
     // ───────────────────────────── 전기 번개 ─────────────────────────────

@@ -71,10 +71,10 @@ MonoBehaviour:
     randomMix: 1
   - zoneName: VOID
     minDistance: 2300
-    scrollSpeed: 11.5
-    verticalSpeed: 7.2
-    spawnIntervalMin: 0.55
-    spawnIntervalMax: 0.85
+    scrollSpeed: 6
+    verticalSpeed: 4.8
+    spawnIntervalMin: 0.35
+    spawnIntervalMax: 0.55
     gapSizeMin: 2.4
     gapSizeMax: 2.9
     obstacleHeightMin: 2.8

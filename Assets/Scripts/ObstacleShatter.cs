@@ -25,6 +25,16 @@ public class ObstacleShatter : MonoBehaviour
         {
             if (src == null || !src.enabled || src.sprite == null || src.color.a <= 0.01f) continue;
             if (src.gameObject.name == ObstacleSilhouette.OutlineName) continue; // 실루엣 테두리 복사본은 제외
+            ShatterRenderer(src, impactPoint, grid, speed, lifetime, scrollSpeed);
+        }
+    }
+
+    /// <summary>SpriteRenderer 하나를 grid x grid 조각으로 깨뜨림 (원본은 호출 측에서 숨기거나 제거)</summary>
+    public static void ShatterRenderer(SpriteRenderer src, Vector2 impactPoint, int grid, float speed, float lifetime, float scrollSpeed)
+    {
+        if (src == null || src.sprite == null) return;
+        grid = Mathf.Max(1, grid);
+        {
             var sprite = src.sprite;
             var t = src.transform;
 

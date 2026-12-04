@@ -26,7 +26,7 @@ public class ShopData : ScriptableObject
     [Min(0)] public int defaultOutlinePrice = 30;
 
     [Header("Items")]
-    [Tooltip("쉴드 1개 가격 (최대 3개 보유)")]
+    [Tooltip("쉴드 1개 가격 (최대 5개 보유)")]
     [Min(0)] public int shieldPrice = 20;
 
     [Header("Overrides (개별 가격)")]

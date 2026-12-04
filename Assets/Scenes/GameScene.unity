@@ -2261,6 +2261,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 3471599853803885286, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
+      propertyPath: nearMissExtraRadius
+      value: 0.25
+      objectReference: {fileID: 0}
     - target: {fileID: 8451322203389547247, guid: 63dd5ec9b6be34446b5306dd9c31283c, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -2977,6 +2981,7 @@ GameObject:
   - component: {fileID: 716149016}
   - component: {fileID: 716149017}
   - component: {fileID: 716149018}
+  - component: {fileID: 716149019}
   m_Layer: 0
   m_Name: GameManagers
   m_TagString: Untagged
@@ -3111,6 +3116,9 @@ MonoBehaviour:
   bigSpikePrefab: {fileID: 1000000000000001, guid: 64eca2a093ca430287afcef413979dd9, type: 3}
   sawPrefab: {fileID: 1000000000000001, guid: 6de0d36646c348b397013c76058078fc, type: 3}
   spinningSpikePrefab: {fileID: 1000000000000001, guid: 13243a981d3048288f050662ab556c42, type: 3}
+  sawEyeZones:
+  - VOID
+  minClearGap: 2.6
 --- !u!114 &716149010
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3377,6 +3385,30 @@ MonoBehaviour:
   boundaryOutlineWidth: 0.06
   boundaryEdgeSortingOrder: -1
   solidColorShader: {fileID: 4800000, guid: 1cf9b5998676d6e4b9a362d0c85fc68b, type: 3}
+--- !u!114 &716149019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716149003}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 323636ddb4fec6a41a50c41843039d63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FeverSystem
+  maxGauge: 5
+  decayInterval: 10
+  feverDuration: 10
+  feverSpeedMultiplier: 2
+  endWarningTime: 3
+  rainbowSpeed: 1.2
+  postInvincibleTime: 3
+  shakeIntensity: 0.12
+  shakeDuration: 0.15
+  shatterGrid: 3
+  shatterSpeed: 8
+  shatterLifetime: 0.6
 --- !u!1 &733486013
 GameObject:
   m_ObjectHideFlags: 0
@@ -4265,6 +4297,61 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 907196133}
   m_CullTransparentMesh: 1
+--- !u!1 &911212046
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 911212047}
+  - component: {fileID: 911212048}
+  m_Layer: 5
+  m_Name: FeverGauge
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &911212047
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 911212046}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1075190536}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &911212048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 911212046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5b73cae1e06b314692da51350f00e4c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FeverGaugeUI
+  alignWith: {fileID: 1259151387}
+  label: FEVER
+  cellSize: {x: 44, y: 22}
+  cellSpacing: 8
+  labelWidth: 130
+  emptyColor: {r: 1, g: 1, b: 1, a: 0.18}
+  filledColor: {r: 1, g: 0.85, b: 0.25, a: 1}
 --- !u!1 &939257727
 GameObject:
   m_ObjectHideFlags: 0
@@ -4553,6 +4640,7 @@ RectTransform:
   - {fileID: 1259151387}
   - {fileID: 373668940}
   - {fileID: 152224902}
+  - {fileID: 911212047}
   m_Father: {fileID: 1479130449}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -8230,6 +8318,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BGMManager
   bgmClip: {fileID: 8300000, guid: 1e2810f1d2370e1439becbeb9ddda0c4, type: 3}
+  zoneTracks:
+  - zoneName: VOID
+    clip: {fileID: 8300000, guid: 6f18fcd5566aaf3439c73c5f2b9228d9, type: 3}
+  zoneFadeDuration: 2
   maxVolume: 1
   fadeDuration: 1
 --- !u!222 &1788837077

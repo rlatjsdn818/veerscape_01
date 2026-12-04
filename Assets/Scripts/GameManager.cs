@@ -41,6 +41,8 @@ public class GameManager : MonoBehaviour
 
     // ── 무적 (Safety Window) ──
     public bool IsInvincible { get; private set; }
+    /// <summary>Fever 모드 속도 배율 (FeverSystem 이 설정, 평소 1)</summary>
+    public float FeverSpeedMultiplier { get; set; } = 1f;
     private float invincibilityTimer;
 
     // ── Near Miss 콤보 ──
@@ -119,7 +121,7 @@ public class GameManager : MonoBehaviour
                 boostSpeedAdd = 0f;
             }
         }
-        CurrentScrollSpeed = (baseSpeed * scrollSpeedMultiplier) + boostSpeedAdd;
+        CurrentScrollSpeed = (baseSpeed * scrollSpeedMultiplier * FeverSpeedMultiplier) + boostSpeedAdd;
 
         // 무적 감쇠
         if (invincibilityTimer > 0f)
@@ -211,6 +213,7 @@ public class GameManager : MonoBehaviour
         boostSpeedAdd = 0f;
         invincibilityTimer = 0f;
         IsInvincible = false;
+        FeverSpeedMultiplier = 1f;
         currentZoneName = "";
 
         var tier = DifficultyConfig.GetTier(0f);
@@ -306,18 +309,22 @@ public class GameManager : MonoBehaviour
         boostSpeedAdd = additionalSpeed;
     }
 
+    /// <summary>일정 시간 무적 (Fever 종료 직후 등)</summary>
+    public void SetInvincible(float duration)
+    {
+        if (duration <= 0f) return;
+        IsInvincible = true;
+        invincibilityTimer = Mathf.Max(invincibilityTimer, duration);
+    }
+
     /// <summary>
-    /// Near Miss 판정 시 호출. 콤보 증가, 부스트 적용.
+    /// Near Miss 판정 시 호출. 콤보 증가 (속도 부스트 없음 — Fever 게이지 채우는 용도).
     /// (프레임 드랍처럼 느껴지는 HitStop과 장애물 통과를 유발하는 무적 버그 제거)
     /// </summary>
     public void TriggerNearMiss()
     {
         NearMissCombo++;
         comboResetTimer = COMBO_RESET_TIME;
-
-        // 콤보에 비례한 부스트 적용 (부드럽고 쾌적한 속도감)
-        float boostAmount = 3.5f + NearMissCombo * 1.0f;
-        ApplyBoost(boostAmount, 0.45f);
 
         // 충돌 무적 제거: Near Miss 발동 중이라도 킬존 충돌 시 정상 사망하도록 하여 장애물 통과 버그 해결
         IsInvincible = false;
