@@ -27,6 +27,9 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("장애물 가장자리와 가장자리 사이의 최소 빈 공간 (월드 단위). 패턴끼리, 그리고 한 패턴 안의 톱니/작은 가시끼리 다닥다닥 붙어 길이 막히지 않도록 보장")]
     [SerializeField] private float minClearGap = 2.6f;
 
+    [Tooltip("날아오는 가시가 지나가지 않는 가운데 구역의 반높이 (월드 단위). 플레이어가 가운데에 있으면 가까운 위/아래 바깥쪽으로 날아옴")]
+    [SerializeField] private float flyingSpikeCenterGap = 1.4f;
+
     private GameManager gm;
     private float spawnTimer;
 
@@ -319,6 +322,12 @@ public class ObstacleSpawner : MonoBehaviour
 
         if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<PlayerController>();
         float y = cachedPlayer != null ? cachedPlayer.transform.position.y : Random.Range(-2f, 2f);
+        // 가운데(지그재그 주 동선)는 비워둠: 가운데 구역 안이면 가까운 위/아래 바깥으로 밀어냄
+        if (Mathf.Abs(y) < flyingSpikeCenterGap)
+        {
+            float side = Mathf.Abs(y) < 0.05f ? (Random.value < 0.5f ? -1f : 1f) : Mathf.Sign(y);
+            y = side * flyingSpikeCenterGap;
+        }
         y = Mathf.Clamp(y, BOTTOM_BOUND + 0.6f, TOP_BOUND - 0.6f);
 
         // 삼각 가시(끝이 위)를 90도 돌려 끝이 왼쪽(플레이어 쪽)을 향하게, 진행 방향으로 길쭉하게

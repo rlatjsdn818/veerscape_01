@@ -234,8 +234,22 @@ public class UIManager : MonoBehaviour
     private readonly System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.List<GameObject>> overlayHidden
         = new System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.List<GameObject>>();
 
-    /// <summary>overlay 패널만 보이도록 형제 패널들을 숨기고 overlay 를 엽니다.</summary>
+    /// <summary>overlay 패널만 보이도록 형제 패널들을 숨기고 overlay 를 엽니다. (검정 페이드 전환)</summary>
     public void ShowOverlay(GameObject overlay)
+    {
+        if (overlay == null) return;
+        ScreenFader.Transition(() => ShowOverlayImmediate(overlay));
+    }
+
+    /// <summary>overlay 패널을 닫고, 열 때 숨겼던 패널들을 다시 보이게 합니다. (검정 페이드 전환)</summary>
+    public void HideOverlay(GameObject overlay)
+    {
+        if (overlay == null) return;
+        ScreenFader.Transition(() => HideOverlayImmediate(overlay));
+    }
+
+    /// <summary>페이드 없이 바로 overlay 를 엽니다.</summary>
+    public void ShowOverlayImmediate(GameObject overlay)
     {
         if (overlay == null) return;
         Transform parent = overlay.transform.parent;
@@ -261,8 +275,8 @@ public class UIManager : MonoBehaviour
         overlay.SetActive(true);
     }
 
-    /// <summary>overlay 패널을 닫고, 열 때 숨겼던 패널들을 다시 보이게 합니다.</summary>
-    public void HideOverlay(GameObject overlay)
+    /// <summary>페이드 없이 바로 overlay 를 닫습니다.</summary>
+    public void HideOverlayImmediate(GameObject overlay)
     {
         if (overlay == null) return;
         overlay.SetActive(false);
@@ -339,10 +353,12 @@ public class UIManager : MonoBehaviour
     // 시작 버튼 클릭 시 게임 시작
     private void OnStartClicked()
     {
-        if (gm != null)
+        if (gm == null || ScreenFader.IsBusy) return;
+        // 타이틀 → 게임 화면: 검정 페이드 전환
+        ScreenFader.Transition(() =>
         {
-            gm.StartGame();
-        }
+            if (gm != null && gm.CurrentState == GameManager.GameState.Title) gm.StartGame();
+        });
     }
 
     void OnDestroy()
@@ -384,8 +400,17 @@ public class UIManager : MonoBehaviour
         {
             if (Time.unscaledTime - gameOverTime >= 0.25f)
             {
-                bool quickRestart = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.R);
-                if (!quickRestart && KeybindManager.Instance != null && KeybindManager.Instance.IsActionTriggered())
+                // 이름 입력칸에 타이핑 중이면 단축키 무시 (스페이스/R/엔터가 글자 입력이므로)
+                if (IsTypingInInputField()) lastTypingTime = Time.unscaledTime;
+                // 타이핑 중이거나 방금 입력을 끝낸 직후(엔터로 등록한 순간 포함)에는 무시
+                bool typing = Time.unscaledTime - lastTypingTime < 0.3f;
+                // 마우스로 UI(입력칸 / 버튼 등)를 누른 클릭은 재시작으로 치지 않음
+                bool mouseOnUI = (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2))
+                                 && UnityEngine.EventSystems.EventSystem.current != null
+                                 && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+
+                bool quickRestart = !typing && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.R));
+                if (!quickRestart && !typing && !mouseOnUI && KeybindManager.Instance != null && KeybindManager.Instance.IsActionTriggered())
                 {
                     quickRestart = true;
                 }
@@ -792,6 +817,17 @@ public class UIManager : MonoBehaviour
     }
     #endregion
 
+    private float lastTypingTime = -10f;
+
+    /// <summary>입력칸(TMP_InputField)에 커서가 있어 타이핑 중인지</summary>
+    private static bool IsTypingInInputField()
+    {
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es == null || es.currentSelectedGameObject == null) return false;
+        var field = es.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>();
+        return field != null && field.isFocused;
+    }
+
     public void ShowTitle()
     {
         ClearOverlayMemory();
@@ -875,9 +911,10 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void OnRestartClicked()
     {
-        Time.timeScale = 1f;
+        if (ScreenFader.IsBusy) return;
         autoStartNextRun = true;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        // 검정으로 페이드 아웃 → 씬 새로고침(바로 게임 시작) → 페이드 인
+        ScreenFader.FadeOutAndLoad(SceneManager.GetActiveScene().buildIndex, () => Time.timeScale = 1f);
     }
 
     /// <summary>
@@ -885,9 +922,10 @@ public class UIManager : MonoBehaviour
     /// </summary>
     public void OnToMenuClicked()
     {
-        Time.timeScale = 1f;
+        if (ScreenFader.IsBusy) return;
         autoStartNextRun = false;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        // 검정으로 페이드 아웃 → 씬 새로고침(타이틀) → 페이드 인 (일시정지 중이면 멈춘 채로 페이드)
+        ScreenFader.FadeOutAndLoad(SceneManager.GetActiveScene().buildIndex, () => Time.timeScale = 1f);
     }
 
     /// <summary>

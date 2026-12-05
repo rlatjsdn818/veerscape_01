@@ -9,7 +9,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "ShopData", menuName = "Veerscape/Shop Data")]
 public class ShopData : ScriptableObject
 {
-    public enum Category { Ball, Trail, Outline }
+    public enum Category { Ball, Trail, Outline, Input }
 
     [System.Serializable]
     public class PriceEntry
@@ -24,6 +24,8 @@ public class ShopData : ScriptableObject
     [Min(0)] public int defaultBallPrice = 50;
     [Min(0)] public int defaultTrailPrice = 100;
     [Min(0)] public int defaultOutlinePrice = 30;
+    [Tooltip("클릭 파티클 (INPUT 탭) 기본 가격")]
+    [Min(0)] public int defaultInputPrice = 50;
 
     [Header("Items")]
     [Tooltip("쉴드 1개 가격 (최대 5개 보유)")]
@@ -56,6 +58,7 @@ public class ShopData : ScriptableObject
         {
             case Category.Ball: return defaultBallPrice;
             case Category.Trail: return defaultTrailPrice;
+            case Category.Input: return defaultInputPrice;
             default: return defaultOutlinePrice;
         }
     }

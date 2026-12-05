@@ -52,11 +52,12 @@ public class LeaderboardManager : MonoBehaviour
     void Update()
     {
 #if UNITY_EDITOR || DEBUG
-        // [F8] 키: 에디터/테스트 환경에서 하이스코어 및 리더보드 즉시 초기화 단축키
-        if (Input.GetKeyDown(KeyCode.F8))
+        // [F10] 키: 에디터/테스트 환경에서 하이스코어 및 리더보드 즉시 초기화 단축키
+        // (F8 은 날아오는 가시 디버그 키라서 겹치지 않게 F10 사용)
+        if (Input.GetKeyDown(KeyCode.F10))
         {
             ResetAllRecords();
-            Debug.Log("[LeaderboardManager] (F8 Pressed) All Highscore & Leaderboard Records Reset!");
+            Debug.Log("[LeaderboardManager] (F10 Pressed) All Highscore & Leaderboard Records Reset!");
         }
 #endif
     }

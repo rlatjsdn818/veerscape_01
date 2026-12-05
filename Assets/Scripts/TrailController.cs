@@ -13,6 +13,9 @@ public class TrailController : MonoBehaviour
 {
     private TrailRenderer trail;
 
+    [Tooltip("비워두면 커스터마이즈에서 고른 트레일을 따라감. 값이 있으면 이 스타일로 고정 (타이틀 배경 공 등)")]
+    public string fixedStyle;
+
     // 인스펙터 원래 값 (기본 스타일 복원용)
     private Gradient originalGradient;
     private AnimationCurve originalWidthCurve;
@@ -41,6 +44,8 @@ public class TrailController : MonoBehaviour
     void Awake()
     {
         trail = GetComponent<TrailRenderer>();
+        if (trail != null) trail.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
+        CreateBallMask();
         CaptureOriginal();
         EnsureSortingOrder();
     }
@@ -56,6 +61,11 @@ public class TrailController : MonoBehaviour
             gm.OnGameOver += HandleGameOver;
         }
 
+        if (!string.IsNullOrEmpty(fixedStyle))
+        {
+            ApplyStyle(fixedStyle);
+            return;
+        }
         TrailStyleManager.OnStyleChanged += ApplyStyle;
         ApplyStyle(TrailStyleManager.CurrentId);
     }
@@ -99,6 +109,72 @@ public class TrailController : MonoBehaviour
         }
         HideBolts();
     }
+
+    // ───────────────────────────── 공 안쪽 가리기 ─────────────────────────────
+    // 입 벌린 공처럼 투명한 부분이 있는 스킨에서 공 안으로 트레일이 비쳐 보이지 않도록,
+    // 공 크기의 원형 SpriteMask 를 깔고 트레일/트레일 이펙트는 마스크 밖에서만 보이게 함.
+
+    [Tooltip("트레일을 가리는 원 크기 (공 지름 대비 비율)")]
+    [Range(0.5f, 1.2f)] public float ballMaskScale = 0.97f;
+
+    private SpriteRenderer body;
+    private SpriteMask ballMask;
+    private static Sprite circleSprite;
+
+    private static Sprite CircleSprite
+    {
+        get
+        {
+            if (circleSprite != null) return circleSprite;
+            const int N = 128;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false)
+            {
+                name = "BallMaskCircle", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave
+            };
+            var px = new Color32[N * N];
+            float r = N * 0.5f;
+            for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = x + 0.5f - r, dy = y + 0.5f - r;
+                px[y * N + x] = dx * dx + dy * dy <= r * r ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 0);
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            circleSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N); // 지름 1 유닛
+            circleSprite.hideFlags = HideFlags.DontSave;
+            return circleSprite;
+        }
+    }
+
+    private void CreateBallMask()
+    {
+        body = GetComponent<SpriteRenderer>();
+        if (body == null) return;
+        var go = new GameObject("BallTrailMask");
+        go.layer = gameObject.layer;
+        go.transform.SetParent(transform, false);
+        ballMask = go.AddComponent<SpriteMask>();
+        ballMask.sprite = CircleSprite;
+        ballMask.alphaCutoff = 0.5f;
+        UpdateBallMask();
+    }
+
+    private void UpdateBallMask()
+    {
+        if (ballMask == null || body == null) return;
+        bool show = body.enabled && body.sprite != null;
+        ballMask.enabled = show;
+        if (!show) return;
+        // 공 스프라이트 크기(로컬)에 맞춤 → 공 스케일/스킨이 바뀌어도 따라감
+        Vector3 size = body.sprite.bounds.size;
+        float d = Mathf.Min(size.x, size.y) * ballMaskScale;
+        ballMask.transform.localPosition = body.sprite.bounds.center;
+        ballMask.transform.localRotation = Quaternion.identity;
+        ballMask.transform.localScale = new Vector3(d, d, 1f);
+    }
+
+    void LateUpdate() => UpdateBallMask();
 
     void Update()
     {
@@ -223,6 +299,7 @@ public class TrailController : MonoBehaviour
             lr.positionCount = 0;
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.receiveShadows = false;
+            lr.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
             bolts[i] = lr;
         }
         boltTimer = 0f;
@@ -510,6 +587,7 @@ public class TrailController : MonoBehaviour
         r.sortingOrder = TrailSortingOrder + 1; // 공(5)보다 뒤, 트레일보다 앞
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
+        r.maskInteraction = SpriteMaskInteraction.VisibleOutsideMask;
 
         effectParticles.Add(ps);
         return ps;

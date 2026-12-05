@@ -126,12 +126,35 @@ public class LeaderboardUI : MonoBehaviour
             if (statusNoticeText != null)
             {
                 statusNoticeText.gameObject.SetActive(true);
-                statusNoticeText.text = "<color=#FF5555>⚠ 치트(구간 스킵)가 감지되어 리더보드에 기록되지 않습니다.</color>";
+                statusNoticeText.text = "<color=#FF5555>치트를 사용한 판은 리더보드에 등록할 수 없습니다.</color>";
             }
             return;
         }
 
-        // 2. 정상 플레이인 경우: 이름 입력창 활성화
+        // 2. 이름 입력 UI 가 없으면: 마지막 이름으로 자동 등록 (Top N 안에 들 때만)
+        if (nameInputSection == null)
+        {
+            if (gm != null && lm != null && lm.IsEligibleForLeaderboard(gm.Distance))
+            {
+                lm.AddEntry(lm.GetLastPlayerName(), gm.Distance, gm.ShardsCollected);
+                isSubmittedThisRun = true;
+            }
+            return;
+        }
+
+        // 3. Top N 에 들지 못한 기록이면 입력창 없이 안내만
+        if (gm != null && lm != null && !lm.IsEligibleForLeaderboard(gm.Distance))
+        {
+            nameInputSection.SetActive(false);
+            if (statusNoticeText != null)
+            {
+                statusNoticeText.gameObject.SetActive(true);
+                statusNoticeText.text = "<color=#AAAAAA>TOP " + lm.maxEntries + " 안에 들지 못해 등록되지 않습니다.</color>";
+            }
+            return;
+        }
+
+        // 4. 정상 플레이인 경우: 이름 입력창 활성화
         if (nameInputSection != null)
         {
             nameInputSection.SetActive(true);
@@ -183,7 +206,7 @@ public class LeaderboardUI : MonoBehaviour
         if (statusNoticeText != null)
         {
             statusNoticeText.gameObject.SetActive(true);
-            statusNoticeText.text = "<color=#55FF88>✓ 랭킹에 등록되었습니다!</color>";
+            statusNoticeText.text = "<color=#55FF88>랭킹에 등록되었습니다!</color>";
         }
 
         // 팝업 창이 열려 있다면 갱신
@@ -195,21 +218,12 @@ public class LeaderboardUI : MonoBehaviour
     /// </summary>
     public void OnClearRecordsClicked()
     {
-        if (LeaderboardManager.Instance != null)
+        // 확인 창에서 OK 를 눌러야 리더보드 순위만 초기화 (최고 기록은 유지)
+        ConfirmDialog.Show("정말 초기화 하겠습니까?", () =>
         {
-            LeaderboardManager.Instance.ResetAllRecords();
-        }
-        else if (GameManager.Instance != null)
-        {
-            GameManager.Instance.ResetBestDistance();
-        }
-
-        if (statusNoticeText != null)
-        {
-            statusNoticeText.gameObject.SetActive(true);
-            statusNoticeText.text = "<color=#FFFF55>모든 기록이 초기화되었습니다.</color>";
-        }
-        RefreshLeaderboardDisplay();
+            if (LeaderboardManager.Instance != null) LeaderboardManager.Instance.ClearLeaderboard();
+            RefreshLeaderboardDisplay();
+        });
     }
 
     /// <summary>
@@ -219,7 +233,9 @@ public class LeaderboardUI : MonoBehaviour
     {
         if (leaderboardPanel != null)
         {
-            leaderboardPanel.SetActive(true);
+            // 커스터마이즈 창처럼 타이틀 등 다른 패널은 숨기고 리더보드만 표시
+            if (UIManager.Instance != null) UIManager.Instance.ShowOverlay(leaderboardPanel);
+            else leaderboardPanel.SetActive(true);
             RefreshLeaderboardDisplay();
         }
     }
@@ -229,10 +245,10 @@ public class LeaderboardUI : MonoBehaviour
     /// </summary>
     public void CloseLeaderboard()
     {
-        if (leaderboardPanel != null)
-        {
-            leaderboardPanel.SetActive(false);
-        }
+        if (leaderboardPanel == null || !leaderboardPanel.activeSelf) return;
+        // 열기 전에 보이던 패널(타이틀 등) 복원
+        if (UIManager.Instance != null) UIManager.Instance.HideOverlay(leaderboardPanel);
+        else leaderboardPanel.SetActive(false);
     }
 
     /// <summary>
@@ -257,6 +273,7 @@ public class LeaderboardUI : MonoBehaviour
         }
 
         System.Text.StringBuilder sb = new System.Text.StringBuilder();
+        sb.AppendLine("<color=#888888><size=80%>RANK<pos=10%>NAME<pos=58%>DISTANCE<pos=82%>SHARDS</size></color>");
         for (int i = 0; i < entries.Count; i++)
         {
             var e = entries[i];
@@ -268,12 +285,9 @@ public class LeaderboardUI : MonoBehaviour
                 _ => "#E0E0E0"  // 나머지: 밝은 회색
             };
 
-            string rankStr = (i + 1).ToString().PadLeft(2, ' ');
-            string nameStr = e.playerName.PadRight(10, ' ');
-            string distStr = $"{Mathf.FloorToInt(e.distance)}m".PadLeft(7, ' ');
-            string shardStr = $"★{e.shards}".PadLeft(5, ' ');
-
-            sb.AppendLine($"<color={rankColor}>#{rankStr}  {nameStr}  {distStr}  {shardStr}</color>");
+            // 글꼴이 고정폭이 아니므로 공백 대신 <pos> 로 칸을 맞춤 (순위 / 이름 / 거리 / 샤드)
+            string name = e.playerName.Replace("<", "").Replace(">", "");
+            sb.AppendLine($"<color={rankColor}>#{i + 1}<pos=10%>{name}<pos=58%>{Mathf.FloorToInt(e.distance)}m<pos=82%>{e.shards}</color>");
         }
 
         leaderboardContentText.text = sb.ToString();

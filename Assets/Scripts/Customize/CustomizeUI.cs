@@ -5,7 +5,7 @@ using TMPro;
 
 /// <summary>
 /// 인스펙터 바인딩 기반 플레이어 커스터마이즈 창.
-/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일) / OUTLINE (공 테두리 색) / ITEM (소모형 아이템). 탭 버튼은 런타임에 자동 생성됩니다.
+/// - 상단 탭: BALL (공 스킨) / TRAIL (트레일 스타일) / OUTLINE (공 테두리 색) / INPUT (누를 때 파티클) / ITEM (소모형 아이템). 탭 버튼은 런타임에 자동 생성됩니다.
 /// - slotTemplate(씬 안의 PlayerSkinSlot)을 항목 개수만큼 복제해서 목록 생성
 ///   (템플릿 자신은 첫 칸으로 사용, 키바인딩 UI와 같은 방식)
 /// - 슬롯 클릭 시 선택 저장 → 플레이어에 즉시 반영
@@ -50,17 +50,18 @@ public class CustomizeUI : MonoBehaviour
     public string ballTabLabel = "BALL";
     public string trailTabLabel = "TRAIL";
     public string outlineTabLabel = "OUTLINE";
+    public string inputTabLabel = "INPUT";
     public string itemTabLabel = "ITEM";
     public Vector2 tabSize = new Vector2(220f, 70f);
 
-    private enum Tab { Ball, Trail, Outline, Item }
+    private enum Tab { Ball, Trail, Outline, Input, Item }
     private const string ShieldItemId = "shield";
     private Tab currentTab = Tab.Ball;
 
     private readonly List<PlayerSkinSlot> slots = new List<PlayerSkinSlot>();
     private PlayerSkinManager subscribed;
 
-    private Button ballTabButton, trailTabButton, outlineTabButton, itemTabButton;
+    private Button ballTabButton, trailTabButton, outlineTabButton, inputTabButton, itemTabButton;
 
     // 구매 확인 대기 중인 항목 / 코인 부족 표시 중인 항목
     private string pendingBuyId;
@@ -77,6 +78,7 @@ public class CustomizeUI : MonoBehaviour
         if (subscribed != null) subscribed.OnSkinChanged += HandleSkinChanged;
         TrailStyleManager.OnStyleChanged += HandleTrailChanged;
         PlayerOutlineManager.OnOutlineChanged += HandleOutlineChanged;
+        ClickEffectManager.OnChanged += HandleInputChanged;
         Wallet.OnChanged += HandleWalletChanged;
         Shop.OnOwnershipChanged += HandleOwnershipChanged;
         ShieldInventory.OnChanged += HandleShieldChanged;
@@ -102,6 +104,7 @@ public class CustomizeUI : MonoBehaviour
         if (subscribed != null) subscribed.OnSkinChanged -= HandleSkinChanged;
         TrailStyleManager.OnStyleChanged -= HandleTrailChanged;
         PlayerOutlineManager.OnOutlineChanged -= HandleOutlineChanged;
+        ClickEffectManager.OnChanged -= HandleInputChanged;
         Wallet.OnChanged -= HandleWalletChanged;
         Shop.OnOwnershipChanged -= HandleOwnershipChanged;
         ShieldInventory.OnChanged -= HandleShieldChanged;
@@ -132,6 +135,7 @@ public class CustomizeUI : MonoBehaviour
     public void ShowBallTab() => SwitchTab(Tab.Ball);
     public void ShowTrailTab() => SwitchTab(Tab.Trail);
     public void ShowOutlineTab() => SwitchTab(Tab.Outline);
+    public void ShowInputTab() => SwitchTab(Tab.Input);
     public void ShowItemTab() => SwitchTab(Tab.Item);
 
     private void SwitchTab(Tab tab)
@@ -162,8 +166,8 @@ public class CustomizeUI : MonoBehaviour
 
         Image styleSource = closeButton != null ? closeButton.image : null;
 
-        // 탭 4개가 목록 폭 안에 들어가도록 폭 조절
-        const int tabCount = 4;
+        // 탭 5개가 목록 폭 안에 들어가도록 폭 조절
+        const int tabCount = 5;
         float tabW = Mathf.Min(tabSize.x, (listRT.rect.width - gap * (tabCount - 1)) / tabCount);
         Vector2 ts = new Vector2(tabW, tabSize.y);
         float y = oldTop - tabSize.y * 0.5f;
@@ -174,12 +178,15 @@ public class CustomizeUI : MonoBehaviour
             new Vector2(left + tabW * 1.5f + gap, y));
         outlineTabButton = CreateTabButton("OutlineTab", outlineTabLabel, listRT, styleSource, ts,
             new Vector2(left + tabW * 2.5f + gap * 2f, y));
-        itemTabButton = CreateTabButton("ItemTab", itemTabLabel, listRT, styleSource, ts,
+        inputTabButton = CreateTabButton("InputTab", inputTabLabel, listRT, styleSource, ts,
             new Vector2(left + tabW * 3.5f + gap * 3f, y));
+        itemTabButton = CreateTabButton("ItemTab", itemTabLabel, listRT, styleSource, ts,
+            new Vector2(left + tabW * 4.5f + gap * 4f, y));
 
         ballTabButton.onClick.AddListener(ShowBallTab);
         trailTabButton.onClick.AddListener(ShowTrailTab);
         outlineTabButton.onClick.AddListener(ShowOutlineTab);
+        inputTabButton.onClick.AddListener(ShowInputTab);
         itemTabButton.onClick.AddListener(ShowItemTab);
         UpdateTabVisuals();
     }
@@ -235,6 +242,7 @@ public class CustomizeUI : MonoBehaviour
         StyleTab(ballTabButton, currentTab == Tab.Ball);
         StyleTab(trailTabButton, currentTab == Tab.Trail);
         StyleTab(outlineTabButton, currentTab == Tab.Outline);
+        StyleTab(inputTabButton, currentTab == Tab.Input);
         StyleTab(itemTabButton, currentTab == Tab.Item);
     }
 
@@ -267,6 +275,7 @@ public class CustomizeUI : MonoBehaviour
 
         if (currentTab == Tab.Trail) BuildTrailList();
         else if (currentTab == Tab.Outline) BuildOutlineList();
+        else if (currentTab == Tab.Input) BuildInputList();
         else if (currentTab == Tab.Item) BuildItemList();
         else BuildSkinList();
 
@@ -324,6 +333,18 @@ public class CustomizeUI : MonoBehaviour
             var slot = i == 0 ? slotTemplate : Instantiate(slotTemplate, slotContainer);
             slot.gameObject.SetActive(true);
             slot.Setup(list[i].id, PlayerOutlines.GetPreview(list[i].id), OnOutlineSlotClicked);
+            slots.Add(slot);
+        }
+    }
+
+    private void BuildInputList()
+    {
+        var list = ClickEffects.All;
+        for (int i = 0; i < list.Length; i++)
+        {
+            var slot = i == 0 ? slotTemplate : Instantiate(slotTemplate, slotContainer);
+            slot.gameObject.SetActive(true);
+            slot.Setup(list[i], ClickEffects.GetPreview(list[i]), OnInputSlotClicked);
             slots.Add(slot);
         }
     }
@@ -422,6 +443,12 @@ public class CustomizeUI : MonoBehaviour
         PlayerOutlineManager.Select(id);
     }
 
+    private void OnInputSlotClicked(string id)
+    {
+        if (!HandlePurchase(ShopData.Category.Input, id)) return;
+        ClickEffectManager.Select(id);
+    }
+
     /// <summary>
     /// 보유 중이면 true. 미보유면 첫 클릭 = 구매 확인, 같은 칸 두 번째 클릭 = 구매.
     /// 구매에 성공하면 true (바로 장착).
@@ -464,6 +491,8 @@ public class CustomizeUI : MonoBehaviour
             TrailStyleManager.Select(TrailStyles.Default);
         if (!Shop.IsOwned(shopData, ShopData.Category.Outline, PlayerOutlineManager.CurrentId))
             PlayerOutlineManager.Select(PlayerOutlines.Default);
+        if (!Shop.IsOwned(shopData, ShopData.Category.Input, ClickEffectManager.CurrentId))
+            ClickEffectManager.Select(ClickEffects.Default);
     }
 
     private void HandleWalletChanged(int balance) => RefreshSelection();
@@ -477,6 +506,7 @@ public class CustomizeUI : MonoBehaviour
     private void HandleSkinChanged(string id) => RefreshSelection();
     private void HandleTrailChanged(string id) => RefreshSelection();
     private void HandleOutlineChanged(string id) => RefreshSelection();
+    private void HandleInputChanged(string id) => RefreshSelection();
 
     private void RefreshSelection()
     {
@@ -500,6 +530,11 @@ public class CustomizeUI : MonoBehaviour
             {
                 selected = PlayerOutlineManager.IsSelected(slot.SkinId);
                 category = ShopData.Category.Outline;
+            }
+            else if (currentTab == Tab.Input)
+            {
+                selected = ClickEffectManager.IsSelected(slot.SkinId);
+                category = ShopData.Category.Input;
             }
             else
             {
@@ -526,6 +561,8 @@ public class CustomizeUI : MonoBehaviour
                 previewImage.sprite = TrailAssets.GetPreview(TrailStyleManager.CurrentId);
             else if (currentTab == Tab.Outline)
                 previewImage.sprite = PlayerOutlines.GetPreview(PlayerOutlineManager.CurrentId);
+            else if (currentTab == Tab.Input)
+                previewImage.sprite = ClickEffects.GetPreview(ClickEffectManager.CurrentId);
             else if (mgr != null)
                 previewImage.sprite = mgr.CurrentSprite;
             previewImage.preserveAspect = true;

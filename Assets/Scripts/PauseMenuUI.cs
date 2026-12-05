@@ -57,7 +57,9 @@ public class PauseMenuUI : MonoBehaviour
         // 옵션 창이 열려 있거나 이번 프레임 Esc 를 옵션 창(키 입력 취소 등)이 이미 썼으면 무시
         if (ui != null && (ui.IsOptionsOpen || ui.EscapeConsumedThisFrame)) return;
 
-        gm.SetPaused(!gm.IsPaused);
+        if (ScreenFader.IsBusy) return;
+        if (!gm.IsPaused) gm.SetPaused(true); // 일시정지는 즉시 멈추고 창만 페이드로 열림
+        else ScreenFader.Transition(() => { if (gm != null) gm.SetPaused(false); }); // 재개는 화면이 검게 가려진 뒤에
     }
 
     private void HandlePauseChanged(bool paused)
@@ -91,7 +93,7 @@ public class PauseMenuUI : MonoBehaviour
 
     private void OnMainMenuClicked()
     {
-        if (gm != null) gm.SetPaused(false);
+        // 멈춘 상태 그대로 검정 페이드 후 메인화면으로 (씬 로드 직전에 시간 복구)
         if (UIManager.Instance != null) UIManager.Instance.OnToMenuClicked();
     }
 }

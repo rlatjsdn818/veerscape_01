@@ -24,9 +24,7 @@ public class NearMissSystem : MonoBehaviour
     {
         gm = GameManager.Instance;
         body = GetComponent<CircleCollider2D>();
-        filter = new ContactFilter2D { useTriggers = true };
-        filter.NoFilter();
-        filter.useTriggers = true;
+        filter = new ContactFilter2D { useTriggers = true }; // 레이어/깊이 필터 없음, 트리거 포함
 
         if (gm != null)
         {

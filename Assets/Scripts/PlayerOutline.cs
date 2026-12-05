@@ -13,6 +13,8 @@ public class PlayerOutline : MonoBehaviour
     public Shader solidColorShader;
     [Tooltip("테두리를 그릴 공 SpriteRenderer (미할당 시 같은 오브젝트)")]
     public SpriteRenderer body;
+    [Tooltip("비워두면 커스터마이즈에서 고른 테두리를 따라감. 값이 있으면 이 테두리로 고정 (타이틀 배경 공 등)")]
+    public string fixedOutlineId;
 
     private static readonly Vector2[] Directions =
     {
@@ -50,6 +52,11 @@ public class PlayerOutline : MonoBehaviour
             copies[i] = r;
         }
 
+        if (!string.IsNullOrEmpty(fixedOutlineId))
+        {
+            HandleChanged(fixedOutlineId);
+            return;
+        }
         PlayerOutlineManager.OnOutlineChanged += HandleChanged;
         HandleChanged(PlayerOutlineManager.CurrentId);
     }
@@ -83,8 +90,9 @@ public class PlayerOutline : MonoBehaviour
             if (!show) continue;
 
             r.sprite = body.sprite;
-            r.flipX = body.flipX;
-            r.flipY = body.flipY;
+            // 테두리 셰이더는 SpriteRenderer 의 flip 을 반영하지 않으므로, 뒤집기는 스케일로 처리
+            r.flipX = false;
+            r.flipY = false;
             r.sortingLayerID = body.sortingLayerID;
             r.sortingOrder = body.sortingOrder - 1;   // 공 바로 뒤
             r.color = new Color(1f, 1f, 1f, body.color.a);
@@ -92,7 +100,7 @@ public class PlayerOutline : MonoBehaviour
             Vector2 d = Directions[i] * outlineWidth;
             r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
             r.transform.localRotation = Quaternion.identity;
-            r.transform.localScale = Vector3.one;
+            r.transform.localScale = new Vector3(body.flipX ? -1f : 1f, body.flipY ? -1f : 1f, 1f);
         }
     }
 }
