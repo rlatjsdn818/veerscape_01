@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// Fever 게이지 / Fever 모드.
+/// - 샤드를 Shards Per Gauge 개 먹을 때마다 게이지 1칸 충전
 /// - Near Miss 할 때마다 게이지 1칸 충전 (기본 6칸). 충전 후 10초 동안 추가 충전이 없으면 1칸씩 빠짐.
 /// - 게이지가 다 차면 Fever 모드 (10초): 플레이어가 무지갯빛, 모든 장애물을 부수며 통과(무적), 속도 2배, Near Miss 없음.
 ///   끝나기 3초 전부터 점점 빠르게 깜빡임.
@@ -14,9 +15,11 @@ public class FeverSystem : MonoBehaviour
     public static FeverSystem Instance { get; private set; }
 
     [Header("Gauge")]
-    [Min(1)] public int maxGauge = 6;
+    [Min(1)] public int maxGauge = 8;
     [Tooltip("이 시간(초) 동안 충전이 없으면 1칸 빠짐")]
     public float decayInterval = 10f;
+    [Tooltip("샤드를 이만큼 먹을 때마다 게이지 1칸 충전 (0 = 끔)")]
+    [Min(0)] public int shardsPerGauge = 5;
 
     [Header("Fever Mode")]
     public float feverDuration = 10f;
@@ -31,6 +34,8 @@ public class FeverSystem : MonoBehaviour
     public float postInvincibleTime = 3f;
 
     [Header("Break")]
+    [Tooltip("Fever 중 장애물을 하나 부술 때마다 주는 샤드 수")]
+    [Min(0)] public int shardsPerBreak = 1;
     public float shakeIntensity = 0.12f;
     public float shakeDuration = 0.15f;
     [Range(1, 5)] public int shatterGrid = 3;
@@ -55,6 +60,7 @@ public class FeverSystem : MonoBehaviour
     private SpriteRenderer body;
     private CameraController cam;
     private float decayTimer, feverTimer, postTimer;
+    private int shardMilestone; // 이번 판에서 게이지로 바꾼 샤드 묶음 수
 
     void Awake()
     {
@@ -70,6 +76,7 @@ public class FeverSystem : MonoBehaviour
             gm.OnGameStart += HandleGameStart;
             gm.OnGameOver += HandleGameOver;
             gm.OnNearMiss += HandleNearMiss;
+            gm.OnShardCollected += HandleShardCollected;
         }
     }
 
@@ -80,6 +87,7 @@ public class FeverSystem : MonoBehaviour
             gm.OnGameStart -= HandleGameStart;
             gm.OnGameOver -= HandleGameOver;
             gm.OnNearMiss -= HandleNearMiss;
+            gm.OnShardCollected -= HandleShardCollected;
         }
         if (Instance == this) Instance = null;
     }
@@ -88,6 +96,7 @@ public class FeverSystem : MonoBehaviour
     {
         StopAll();
         SetGauge(0);
+        shardMilestone = 0;
     }
 
     private void HandleGameOver() => StopAll();
@@ -98,6 +107,21 @@ public class FeverSystem : MonoBehaviour
         decayTimer = 0f;
         SetGauge(Gauge + 1);
         if (Gauge >= maxGauge) StartFever();
+    }
+
+    private void HandleShardCollected(int total)
+    {
+        if (shardsPerGauge <= 0) return;
+        int reached = total / shardsPerGauge;
+        while (shardMilestone < reached)
+        {
+            shardMilestone++;
+            // Fever 중 / 직후 무적에는 게이지가 안 참 (Near Miss 와 같은 규칙). 묶음은 소모됨
+            if (BlocksNearMiss || IsFever) continue;
+            decayTimer = 0f;
+            SetGauge(Gauge + 1);
+            if (Gauge >= maxGauge) { StartFever(); }
+        }
     }
 
     private void SetGauge(int value)
@@ -214,6 +238,8 @@ public class FeverSystem : MonoBehaviour
         ObstacleShatter.Shatter(root, from, shatterGrid, shatterSpeed, shatterLifetime, scroll);
         root.SetActive(false);
         Destroy(root);
+
+        if (gm != null && shardsPerBreak > 0) gm.CollectShard(shardsPerBreak);
 
         if (cam != null) cam.Shake(shakeIntensity, shakeDuration);
         if (SFXManager.Instance != null) SFXManager.Instance.PlayShieldBreak();

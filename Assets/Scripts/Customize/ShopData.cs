@@ -21,15 +21,15 @@ public class ShopData : ScriptableObject
     }
 
     [Header("Default Prices")]
-    [Min(0)] public int defaultBallPrice = 50;
-    [Min(0)] public int defaultTrailPrice = 100;
-    [Min(0)] public int defaultOutlinePrice = 30;
+    [Min(0)] public int defaultBallPrice = 100;
+    [Min(0)] public int defaultTrailPrice = 200;
+    [Min(0)] public int defaultOutlinePrice = 60;
     [Tooltip("클릭 파티클 (INPUT 탭) 기본 가격")]
-    [Min(0)] public int defaultInputPrice = 50;
+    [Min(0)] public int defaultInputPrice = 100;
 
     [Header("Items")]
     [Tooltip("쉴드 1개 가격 (최대 5개 보유)")]
-    [Min(0)] public int shieldPrice = 20;
+    [Min(0)] public int shieldPrice = 40;
 
     [Header("Overrides (개별 가격)")]
     public List<PriceEntry> prices = new List<PriceEntry>();

@@ -33,6 +33,10 @@ public class ZoneVisualProfile : ScriptableObject
         [Tooltip("지정하면 이 단계에서는 배경 산 레이어 이미지가 이것으로 바뀝니다")]
         public Sprite layerSprite;
 
+        [Header("Decor (산 사이 장식 레이어: 송전탑 등)")]
+        [Tooltip("체크하면 이 단계에서는 송전탑 같은 장식 레이어를 숨깁니다")]
+        public bool hideDecor;
+
         [Header("Backdrop (배경 교체, 선택)")]
         [Tooltip("지정하면 이 단계에서는 이 이미지가 화면 전체 배경(하늘 자리)이 됩니다. Layer Sprite 가 비어 있으면 산 레이어는 숨겨집니다")]
         public Sprite backdrop;

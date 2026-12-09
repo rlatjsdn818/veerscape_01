@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59d2b73872987ae458debe3f795421af, type: 3}
   m_Name: ShopData
   m_EditorClassIdentifier: Assembly-CSharp::ShopData
-  defaultBallPrice: 50
-  defaultTrailPrice: 100
+  defaultBallPrice: 100
+  defaultTrailPrice: 200
+  defaultOutlinePrice: 60
+  defaultInputPrice: 100
+  shieldPrice: 40
   prices: []

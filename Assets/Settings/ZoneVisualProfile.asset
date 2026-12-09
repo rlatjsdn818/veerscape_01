@@ -12,10 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e3f6b6df5c6c9c47b8c26ced2df141c, type: 3}
   m_Name: ZoneVisualProfile
   m_EditorClassIdentifier: Assembly-CSharp::ZoneVisualProfile
-  transitionDuration: 1.5
+  transitionDuration: 0.1
   zones:
-  - zoneName: BASIC
+  - zoneName: INTRODUCTION
     layerAlpha: 1
+    hideDecor: 0
     layerTint: {r: 1, g: 1, b: 1, a: 1}
     skyTint: {r: 1, g: 1, b: 1, a: 1}
     cloudTint: {r: 1, g: 1, b: 1, a: 1}
@@ -26,48 +27,94 @@ MonoBehaviour:
     glitchIntervalMin: 0
     glitchIntervalMax: 0
     glitchStrength: 0
-  - zoneName: SHIFT
+  - zoneName: SERENITY
     layerAlpha: 1
-    layerTint: {r: 0.85, g: 0.72, b: 1, a: 1}
-    skyTint: {r: 0.85, g: 0.75, b: 1, a: 1}
-    cloudTint: {r: 0.95, g: 0.85, b: 1, a: 1}
-    gridColor: {r: 0.1882, g: 0.0392, b: 0.1882, a: 1}
+    hideDecor: 0
+    layerTint: {r: 1, g: 1, b: 1, a: 1}
+    layerSprite: {fileID: 21300000, guid: 4d55c2aea9393244fbff64d70473521a, type: 3}
+    skyTint: {r: 1, g: 1, b: 1, a: 1}
+    cloudTint: {r: 1, g: 1, b: 1, a: 1}
+    gridColor: {r: 0.12, g: 0.12, b: 0.12, a: 1}
     backdrop: {fileID: 0}
     pulseAmount: 0.05
     pulseSpeed: 0.3
     glitchIntervalMin: 0
     glitchIntervalMax: 0
     glitchStrength: 0
-  - zoneName: FRACTURE
+  - zoneName: TENSION
     layerAlpha: 1
+    hideDecor: 1
+    layerTint: {r: 1, g: 1, b: 1, a: 1}
+    layerSprite: {fileID: 21300000, guid: ab01ad12facf60c4b83249091d8c0112, type: 3}
+    skyTint: {r: 0.2, g: 0.2, b: 0.21, a: 1}
+    cloudTint: {r: 1, g: 1, b: 1, a: 0}
+    gridColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}
+    backdrop: {fileID: 21300000, guid: 3df6eb35416444728bcb096e1aa3e62f, type: 3}
+    pulseAmount: 0.04
+    pulseSpeed: 0.4
+    glitchIntervalMin: 0
+    glitchIntervalMax: 0
+    glitchStrength: 0
+  - zoneName: FRACTURE
+    layerAlpha: 0
+    hideDecor: 1
     layerTint: {r: 0.6, g: 0.66, b: 0.95, a: 1}
-    skyTint: {r: 0.55, g: 0.6, b: 0.85, a: 1}
-    cloudTint: {r: 0.8, g: 0.85, b: 1, a: 0.9}
+    skyTint: {r: 0.2, g: 0.1, b: 0.32, a: 1}
+    cloudTint: {r: 0.8, g: 0.85, b: 1, a: 0}
     gridColor: {r: 0.102, g: 0.0392, b: 0.1882, a: 1}
-    backdrop: {fileID: 0}
+    backdrop: {fileID: 21300000, guid: ffad7614f0de4800a1e0680a262aff44, type: 3}
     pulseAmount: 0.12
     pulseSpeed: 0.5
     glitchIntervalMin: 7
     glitchIntervalMax: 14
     glitchStrength: 0.3
-  - zoneName: DISTORT
+  - zoneName: INVERSION
     layerAlpha: 0
-    layerTint: {r: 1, g: 0.62, b: 0.35, a: 1}
-    skyTint: {r: 0.3, g: 0.3, b: 0.31, a: 1}
+    hideDecor: 1
+    layerTint: {r: 0.7, g: 0.7, b: 0.7, a: 1}
+    skyTint: {r: 0.15, g: 0.15, b: 0.16, a: 1}
     cloudTint: {r: 1, g: 1, b: 1, a: 0}
     gridColor: {r: 0.12, g: 0.12, b: 0.12, a: 1}
-    backdrop: {fileID: 0}
+    backdrop: {fileID: 21300000, guid: 6d02465d8dd34af6a775a0396560527d, type: 3}
+    pulseAmount: 0.15
+    pulseSpeed: 0.5
+    glitchIntervalMin: 5
+    glitchIntervalMax: 10
+    glitchStrength: 0.4
+  - zoneName: DISTORTION
+    layerAlpha: 0
+    hideDecor: 1
+    layerTint: {r: 1, g: 0.62, b: 0.35, a: 1}
+    skyTint: {r: 0.3, g: 0.06, b: 0.08, a: 1}
+    cloudTint: {r: 1, g: 1, b: 1, a: 0}
+    gridColor: {r: 0.12, g: 0.12, b: 0.12, a: 1}
+    backdrop: {fileID: 21300000, guid: e44e21126b5c45bd99c8dbb09c252340, type: 3}
     pulseAmount: 0.2
     pulseSpeed: 0.9
     glitchIntervalMin: 3
     glitchIntervalMax: 7
     glitchStrength: 0.55
-  - zoneName: VOID
+  - zoneName: REALIZATION
     layerAlpha: 1
+    hideDecor: 1
+    layerTint: {r: 0.9, g: 0.9, b: 0.9, a: 1}
+    layerSprite: {fileID: 7409513919008390031, guid: fce6a98482987f64ca42c8fb56982bc1, type: 3}
+    skyTint: {r: 0.5, g: 0.5, b: 0.52, a: 1}
+    cloudTint: {r: 1, g: 1, b: 1, a: 0}
+    gridColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}
+    backdrop: {fileID: 0}
+    pulseAmount: 0
+    pulseSpeed: 0.5
+    glitchIntervalMin: 0
+    glitchIntervalMax: 0
+    glitchStrength: 0
+  - zoneName: UTOPIA
+    layerAlpha: 1
+    hideDecor: 1
     layerTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     layerSprite: {fileID: -947428956272398015, guid: 3db22123b1bb8324d910ecc50e680f42, type: 3}
     skyTint: {r: 0.1, g: 0.1, b: 0.11, a: 1}
-    cloudTint: {r: 0.3, g: 0.3, b: 0.32, a: 0.5}
+    cloudTint: {r: 0.3, g: 0.3, b: 0.32, a: 0}
     gridColor: {r: 0.0196, g: 0.0196, b: 0.0196, a: 1}
     backdrop: {fileID: 21300000, guid: 06d703d4a71c2004da3a13f32e43eeec, type: 3}
     pulseAmount: 0

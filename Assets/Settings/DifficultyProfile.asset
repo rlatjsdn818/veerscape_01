@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DifficultyProfile
   m_EditorClassIdentifier: Assembly-CSharp::DifficultyProfile
   tiers:
-  - zoneName: BASIC
+  - zoneName: INTRODUCTION
     minDistance: 0
     scrollSpeed: 5.0
     verticalSpeed: 4.0
@@ -27,8 +27,8 @@ MonoBehaviour:
     corridors: 1
     zigzag: 0
     randomMix: 0
-  - zoneName: SHIFT
-    minDistance: 400
+  - zoneName: SERENITY
+    minDistance: 300
     scrollSpeed: 6.5
     verticalSpeed: 4.8
     spawnIntervalMin: 0.85
@@ -41,8 +41,22 @@ MonoBehaviour:
     corridors: 1
     zigzag: 1
     randomMix: 0
+  - zoneName: TENSION
+    minDistance: 600
+    scrollSpeed: 7.2
+    verticalSpeed: 5.2
+    spawnIntervalMin: 0.8
+    spawnIntervalMax: 1.22
+    gapSizeMin: 2.8
+    gapSizeMax: 3.45
+    obstacleHeightMin: 2.3
+    obstacleHeightMax: 3.5
+    doubleObstacles: 1
+    corridors: 1
+    zigzag: 1
+    randomMix: 0
   - zoneName: FRACTURE
-    minDistance: 900
+    minDistance: 1000
     scrollSpeed: 8.0
     verticalSpeed: 5.6
     spawnIntervalMin: 0.75
@@ -55,8 +69,22 @@ MonoBehaviour:
     corridors: 1
     zigzag: 1
     randomMix: 1
-  - zoneName: DISTORT
+  - zoneName: INVERSION
     minDistance: 1500
+    scrollSpeed: 8.0
+    verticalSpeed: 5.6
+    spawnIntervalMin: 0.7
+    spawnIntervalMax: 1.08
+    gapSizeMin: 2.6
+    gapSizeMax: 3.2
+    obstacleHeightMin: 2.5
+    obstacleHeightMax: 3.7
+    doubleObstacles: 1
+    corridors: 1
+    zigzag: 1
+    randomMix: 1
+  - zoneName: DISTORTION
+    minDistance: 2000
     scrollSpeed: 9.5
     verticalSpeed: 6.4
     spawnIntervalMin: 0.65
@@ -69,8 +97,22 @@ MonoBehaviour:
     corridors: 1
     zigzag: 1
     randomMix: 1
-  - zoneName: VOID
-    minDistance: 2300
+  - zoneName: REALIZATION
+    minDistance: 2500
+    scrollSpeed: 7.0
+    verticalSpeed: 4.5
+    spawnIntervalMin: 0.6
+    spawnIntervalMax: 0.95
+    gapSizeMin: 2.4
+    gapSizeMax: 3.0
+    obstacleHeightMin: 2.7
+    obstacleHeightMax: 3.9
+    doubleObstacles: 1
+    corridors: 1
+    zigzag: 1
+    randomMix: 1
+  - zoneName: UTOPIA
+    minDistance: 3000
     scrollSpeed: 6
     verticalSpeed: 4.8
     spawnIntervalMin: 0.35

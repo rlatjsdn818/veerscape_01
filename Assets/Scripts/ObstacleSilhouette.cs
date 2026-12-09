@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 장애물 하나를 단색 실루엣 + 테두리로 바꿔 그립니다 (ObstacleZoneStyle 이 붙이고 켜고 끔).
+/// 장애물 하나를 단계별 스타일(단색/명암 채우기 + 테두리 + 색 어긋남/떨림/반짝임)로 바꿔 그립니다.
+/// ObstacleZoneStyle 이 붙이고 켜고 끕니다.
 /// 테두리는 스프라이트 복사본 8개를 사방으로 살짝 밀어서 뒤에 깔아 만듭니다.
+/// 떨림/색 어긋남은 복사본만 움직이므로 실제 충돌 판정은 그대로입니다.
 /// </summary>
 public class ObstacleSilhouette : MonoBehaviour
 {
@@ -15,6 +17,7 @@ public class ObstacleSilhouette : MonoBehaviour
         public SpriteRenderer src;
         public Material originalMaterial;
         public SpriteRenderer[] outlines;
+        public SpriteRenderer[] splits; // 색 어긋남 (2개) 없으면 null
     }
 
     private static readonly Vector2[] Directions =
@@ -25,36 +28,49 @@ public class ObstacleSilhouette : MonoBehaviour
     };
 
     private readonly List<Entry> entries = new List<Entry>();
-    private float width;
+    private ObstacleZoneStyle.ZoneStyle style;
     private bool active;
 
-    public void Enable(Material fill, Material outline, float outlineWidth)
+    // 떨림/반짝임 상태
+    private Vector2 jitterOffset, splitJitterA, splitJitterB;
+    private float jitterTimer, flash, phase;
+
+    public void Enable(ObstacleZoneStyle.ZoneStyle s)
     {
-        width = outlineWidth;
-        if (active) return;
+        if (active && style == s) return;
+        if (active) Disable();
+        style = s;
         active = true;
+        phase = Random.value * 10f;
 
         foreach (var sr in GetComponentsInChildren<SpriteRenderer>(true))
         {
             if (sr.gameObject.name == OutlineName) continue;
 
             var e = new Entry { src = sr, originalMaterial = sr.sharedMaterial, outlines = new SpriteRenderer[Directions.Length] };
-            sr.sharedMaterial = fill;
+            sr.sharedMaterial = s.fillMat;
 
             for (int i = 0; i < Directions.Length; i++)
-            {
-                var go = new GameObject(OutlineName);
-                go.layer = sr.gameObject.layer;
-                go.transform.SetParent(sr.transform, false);
-                var r = go.AddComponent<SpriteRenderer>();
-                r.sharedMaterial = outline;
-                r.sortingLayerID = sr.sortingLayerID;
-                r.sortingOrder = sr.sortingOrder - 1; // 실루엣 뒤에
-                e.outlines[i] = r;
-            }
+                e.outlines[i] = MakeCopy(sr, s.outlineMat, sr.sortingOrder - 1); // 실루엣 뒤에
+
+            if (s.splitOffset > 0f && s.splitMatA != null && s.splitMatB != null)
+                e.splits = new[] { MakeCopy(sr, s.splitMatA, sr.sortingOrder - 2), MakeCopy(sr, s.splitMatB, sr.sortingOrder - 2) };
+
             entries.Add(e);
         }
         Sync();
+    }
+
+    private SpriteRenderer MakeCopy(SpriteRenderer sr, Material mat, int order)
+    {
+        var go = new GameObject(OutlineName);
+        go.layer = sr.gameObject.layer;
+        go.transform.SetParent(sr.transform, false);
+        var r = go.AddComponent<SpriteRenderer>();
+        r.sharedMaterial = mat;
+        r.sortingLayerID = sr.sortingLayerID;
+        r.sortingOrder = order;
+        return r;
     }
 
     public void Disable()
@@ -66,18 +82,52 @@ public class ObstacleSilhouette : MonoBehaviour
             if (e.src != null) e.src.sharedMaterial = e.originalMaterial;
             foreach (var r in e.outlines)
                 if (r != null) Destroy(r.gameObject);
+            if (e.splits != null)
+                foreach (var r in e.splits)
+                    if (r != null) Destroy(r.gameObject);
         }
         entries.Clear();
+        style = null;
     }
 
     void LateUpdate()
     {
-        if (active) Sync();
+        if (!active || style == null) return;
+
+        // 떨림: 짧은 간격으로 무작위 위치를 새로 뽑음 (매 프레임이면 너무 번잡해서)
+        if (style.jitter > 0f || style.splitOffset > 0f)
+        {
+            jitterTimer -= Time.deltaTime;
+            if (jitterTimer <= 0f)
+            {
+                jitterTimer = Random.Range(0.03f, 0.09f);
+                jitterOffset = Random.insideUnitCircle * style.jitter;
+                splitJitterA = Random.insideUnitCircle * style.jitter * 1.5f;
+                splitJitterB = Random.insideUnitCircle * style.jitter * 1.5f;
+            }
+        }
+
+        // 반짝임: 가끔 번쩍
+        if (style.shimmer > 0f)
+        {
+            if (Random.value < Time.deltaTime * 0.6f) flash = 1f;
+            flash = Mathf.Max(0f, flash - Time.deltaTime * 4f);
+        }
+
+        Sync();
     }
 
-    /// <summary>원본 스프라이트 상태(교체/크기/투명도)를 테두리 복사본에 맞춤</summary>
+    /// <summary>원본 스프라이트 상태(교체/크기/투명도)를 복사본들에 맞춤</summary>
     private void Sync()
     {
+        if (style == null) return;
+        float outlineAlpha = 1f;
+        if (style.shimmer > 0f)
+        {
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.time * 3.2f + phase);
+            outlineAlpha = Mathf.Lerp(1f - style.shimmer * 0.6f, 1f, Mathf.Max(wave * 0.6f, flash));
+        }
+
         foreach (var e in entries)
         {
             var src = e.src;
@@ -90,17 +140,33 @@ public class ObstacleSilhouette : MonoBehaviour
             {
                 var r = e.outlines[i];
                 if (r == null) continue;
-                r.sprite = src.sprite;
-                r.enabled = src.enabled;
-                r.drawMode = src.drawMode;
-                if (src.drawMode != SpriteDrawMode.Simple) r.size = src.size;
-                r.flipX = src.flipX;
-                r.flipY = src.flipY;
-                r.color = new Color(1f, 1f, 1f, src.color.a);
-
-                Vector2 d = Directions[i] * width;
+                CopyState(src, r, outlineAlpha);
+                Vector2 d = Directions[i] * style.outlineWidth + jitterOffset;
                 r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
             }
+
+            if (e.splits != null)
+            {
+                for (int i = 0; i < e.splits.Length; i++)
+                {
+                    var r = e.splits[i];
+                    if (r == null) continue;
+                    CopyState(src, r, 1f);
+                    Vector2 d = new Vector2(i == 0 ? -style.splitOffset : style.splitOffset, 0f) + (i == 0 ? splitJitterA : splitJitterB);
+                    r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
+                }
+            }
         }
+    }
+
+    private static void CopyState(SpriteRenderer src, SpriteRenderer r, float alpha)
+    {
+        r.sprite = src.sprite;
+        r.enabled = src.enabled;
+        r.drawMode = src.drawMode;
+        if (src.drawMode != SpriteDrawMode.Simple) r.size = src.size;
+        r.flipX = src.flipX;
+        r.flipY = src.flipY;
+        r.color = new Color(1f, 1f, 1f, src.color.a * alpha);
     }
 }

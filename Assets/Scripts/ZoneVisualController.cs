@@ -13,6 +13,8 @@ public class ZoneVisualController : MonoBehaviour
     [Header("Targets (배경만)")]
     [Tooltip("색을 입힐 패럴랙스 배경 레이어 (산 등)")]
     public ParallaxLayer[] backgroundLayers;
+    [Tooltip("산 사이에 끼운 장식 레이어 (송전탑 등). 산과 같은 색/투명도를 따르고, 프로필에서 Hide Decor 를 켠 단계에서는 숨김")]
+    public ParallaxLayer[] decorLayers;
     [Tooltip("구름 배경 (선택)")]
     public CloudBackground clouds;
     [Tooltip("하늘색을 바꿀 카메라 (선택, 배경색 사용)")]
@@ -31,11 +33,15 @@ public class ZoneVisualController : MonoBehaviour
     private float pulsePhase;
     private float curBackdrop, fromBackdrop; // 0 = 원래 배경, 1 = backdrop 이미지
     private float curLayerAlpha = 1f, fromLayerAlpha = 1f; // 산 레이어 투명도
+    private float curDecorAlpha = 1f, fromDecorAlpha = 1f; // 장식 레이어 투명도
     private bool layerCrossfade, layerSwapPending; // 산 레이어 이미지 교체 중 (페이드 아웃 → 교체 → 페이드 인)
     private Sprite appliedLayerSprite;
 
     private static float LayerVisible(ZoneVisualProfile.ZoneVisual z)
         => (z.backdrop == null || z.layerSprite != null) ? z.layerAlpha : 0f;
+
+    private static float DecorVisible(ZoneVisualProfile.ZoneVisual z)
+        => z.hideDecor ? 0f : LayerVisible(z); // 산 이미지를 바꾼 단계에서도 Hide Decor 가 꺼져 있으면 보임
 
     private void ApplyLayerSprite(Sprite s)
     {
@@ -88,6 +94,7 @@ public class ZoneVisualController : MonoBehaviour
         fromPulse = curPulse; fromPulseSpeed = curPulseSpeed;
         fromBackdrop = curBackdrop;
         fromLayerAlpha = curLayerAlpha;
+        fromDecorAlpha = curDecorAlpha;
         layerCrossfade = layerSwapPending = z.layerSprite != appliedLayerSprite;
         target = z;
         if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
@@ -104,6 +111,7 @@ public class ZoneVisualController : MonoBehaviour
         curPulse = z.pulseAmount; curPulseSpeed = z.pulseSpeed;
         curBackdrop = z.backdrop != null ? 1f : 0f;
         curLayerAlpha = LayerVisible(z);
+        curDecorAlpha = DecorVisible(z);
         layerCrossfade = layerSwapPending = false;
         ApplyLayerSprite(z.layerSprite);
         if (z.backdrop != null && backdropRenderer != null) backdropRenderer.sprite = z.backdrop;
@@ -128,6 +136,7 @@ public class ZoneVisualController : MonoBehaviour
             curPulse = Mathf.Lerp(fromPulse, target.pulseAmount, t);
             curPulseSpeed = Mathf.Lerp(fromPulseSpeed, target.pulseSpeed, t);
             curBackdrop = Mathf.Lerp(fromBackdrop, target.backdrop != null ? 1f : 0f, t);
+            curDecorAlpha = Mathf.Lerp(fromDecorAlpha, DecorVisible(target), t);
 
             if (layerCrossfade)
             {
@@ -202,6 +211,13 @@ public class ZoneVisualController : MonoBehaviour
         {
             foreach (var l in backgroundLayers)
                 if (l != null) l.SetTint(layer);
+        }
+        if (decorLayers != null)
+        {
+            Color decor = layer;
+            decor.a = curDecorAlpha;
+            foreach (var l in decorLayers)
+                if (l != null) l.SetTint(decor);
         }
         if (clouds != null)
         {

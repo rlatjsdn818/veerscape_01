@@ -22,7 +22,7 @@ public class ObstacleSpawner : MonoBehaviour
     [SerializeField] private GameObject spinningSpikePrefab;
 
     [Tooltip("톱니바퀴 가운데에 플레이어를 쳐다보는 눈을 붙일 단계 이름")]
-    [SerializeField] private string[] sawEyeZones = { "VOID" };
+    [SerializeField] private string[] sawEyeZones = { "UTOPIA" };
 
     [Tooltip("장애물 가장자리와 가장자리 사이의 최소 빈 공간 (월드 단위). 패턴끼리, 그리고 한 패턴 안의 톱니/작은 가시끼리 다닥다닥 붙어 길이 막히지 않도록 보장")]
     [SerializeField] private float minClearGap = 2.6f;
@@ -30,8 +30,15 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("날아오는 가시가 지나가지 않는 가운데 구역의 반높이 (월드 단위). 플레이어가 가운데에 있으면 가까운 위/아래 바깥쪽으로 날아옴")]
     [SerializeField] private float flyingSpikeCenterGap = 1.4f;
 
+    [Header("Zone Transition (단계 전환 구간)")]
+    [Tooltip("단계가 바뀌기 전 몇 초 동안은 장애물이 플레이어에게 도착하지 않게 비움")]
+    [SerializeField] private float transitionClearBefore = 1.5f;
+    [Tooltip("단계가 바뀐 뒤 몇 초 동안은 장애물이 플레이어에게 도착하지 않게 비움")]
+    [SerializeField] private float transitionClearAfter = 1.5f;
+
     private GameManager gm;
     private float spawnTimer;
+    private bool flyingBlocked; // 이번 스폰에서 날아오는 가시 금지 (전환 구간에 날아들 수 있어서)
 
     // 직전 패턴의 가장 오른쪽 가장자리 (장애물 폭 포함). 다음 패턴의 왼쪽 가장자리는 여기서 minClearGap 이상 떨어짐
     private float lastRightEdge = float.MinValue;
@@ -54,11 +61,14 @@ public class ObstacleSpawner : MonoBehaviour
 
     private static readonly Dictionary<string, Color> zoneColors = new Dictionary<string, Color>
     {
-        { "BASIC",    new Color(0.95f, 0.25f, 0.25f) },
-        { "SHIFT",    new Color(0.9f, 0.2f, 0.6f) },
-        { "FRACTURE", new Color(0.6f, 0.2f, 0.9f) },
-        { "DISTORT",  new Color(0.95f, 0.45f, 0.1f) },
-        { "VOID",     new Color(1.0f, 0.1f, 0.1f) }
+        { "INTRODUCTION", new Color(0.95f, 0.25f, 0.25f) },
+        { "SERENITY",     new Color(0.9f, 0.2f, 0.6f) },
+        { "TENSION",      new Color(0.8f, 0.2f, 0.75f) },
+        { "FRACTURE",     new Color(0.6f, 0.2f, 0.9f) },
+        { "INVERSION",    new Color(0.15f, 0.75f, 0.7f) },
+        { "DISTORTION",   new Color(0.95f, 0.45f, 0.1f) },
+        { "REALIZATION",  new Color(0.85f, 0.2f, 0.2f) },
+        { "UTOPIA",       new Color(1.0f, 0.1f, 0.1f) }
     };
 
     void Start()
@@ -131,6 +141,17 @@ public class ObstacleSpawner : MonoBehaviour
                 return;
             }
 
+            // 단계 전환 구간: 이 장애물이 플레이어에게 도착할 지점이 전환 구간에 걸리면 생성하지 않음
+            float now = gm.Distance;
+            float ahead = SpawnAheadOfPlayer();
+            if (OverlapsTransition(now + ahead, now + ahead + 10f))
+            {
+                spawnTimer = 0.1f;
+                return;
+            }
+            // 날아오는 가시는 정지 장애물보다 훨씬 빨리 도착하므로, 지금부터 도착 지점까지 전환 구간이 끼어 있으면 금지
+            flyingBlocked = OverlapsTransition(now, now + ahead + 10f);
+
             pending.Clear();
             float extraDistance = SpawnPattern();
             CommitPattern();
@@ -140,6 +161,33 @@ public class ObstacleSpawner : MonoBehaviour
             // 복합 패턴 후의 딜레이를 0.55배로 축소하여 빈 구간 없이 긴장감 유지
             spawnTimer = Random.Range(tier.spawnIntervalMin, tier.spawnIntervalMax) + (extraDistance / speed * 0.55f);
         }
+    }
+
+    /// <summary>스폰 지점이 플레이어보다 몇 m(유닛) 앞인지</summary>
+    private float SpawnAheadOfPlayer()
+    {
+        if (cachedPlayer == null) cachedPlayer = FindAnyObjectByType<PlayerController>();
+        float px = cachedPlayer != null ? cachedPlayer.transform.position.x
+                 : (Camera.main != null ? Camera.main.transform.position.x : 0f);
+        return Mathf.Max(0f, CameraSpawnX - px);
+    }
+
+    /// <summary>
+    /// [from, to] (m) 가 어떤 단계 경계의 "비워둘 구간"과 겹치는지.
+    /// 비워둘 구간 = 경계 - (앞 단계 속도 × transitionClearBefore) ~ 경계 + (새 단계 속도 × transitionClearAfter)
+    /// </summary>
+    private bool OverlapsTransition(float from, float to)
+    {
+        for (int i = 1; i < DifficultyConfig.TierCount; i++)
+        {
+            var prev = DifficultyConfig.GetTierAt(i - 1);
+            var next = DifficultyConfig.GetTierAt(i);
+            float z = next.minDistance;
+            float lo = z - transitionClearBefore * Mathf.Max(1f, prev.scrollSpeed * gm.scrollSpeedMultiplier);
+            float hi = z + transitionClearAfter * Mathf.Max(1f, next.scrollSpeed * gm.scrollSpeedMultiplier);
+            if (to > lo && from < hi) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -191,6 +239,7 @@ public class ObstacleSpawner : MonoBehaviour
         if (tier.zigzag) patterns.Add(3);   // 뒤 단계일수록 지그재그 비중 증가
         if (tier.randomMix) patterns.Add(patterns[Random.Range(0, patterns.Count)]);
 
+        if (flyingBlocked) patterns.RemoveAll(p => p == 6);
         int pick = patterns[Random.Range(0, patterns.Count)];
 
         switch (pick)
@@ -418,8 +467,8 @@ public class ObstacleSpawner : MonoBehaviour
 
         ApplyColor(root, zoneName);
 
-        // VOID 구간 추가 이동 옵션
-        if (zoneName == "VOID" && Random.value < 0.3f)
+        // UTOPIA(마지막) 구간 추가 이동 옵션
+        if (zoneName == "UTOPIA" && Random.value < 0.3f)
         {
             if (obs != null)
             {

@@ -44,6 +44,9 @@ public class ParallaxLayer : MonoBehaviour
     [Tooltip("타일 사이에 미세한 틈(Gap)이 보인다면 이 값을 약간 올려주세요 (예: 0.02)")]
     public float overlapCorrection = 0.02f;
 
+    [Tooltip("이웃 타일을 좌우 반전해서 이어 붙임 → 이미지 양끝이 안 맞아도 이음매가 자연스럽게 이어짐")]
+    public bool mirrorTiles = true;
+
     private SpriteRenderer sr;
     private SpriteRenderer cloneRenderer;
     private Color baseColor = Color.white;
@@ -168,7 +171,7 @@ public class ParallaxLayer : MonoBehaviour
         cloneSR.sortingOrder = sortingOrder;
         cloneSR.sortingLayerName = sr.sortingLayerName;
         cloneSR.drawMode = sr.drawMode;
-        cloneSR.flipX = sr.flipX;
+        cloneSR.flipX = mirrorTiles ? !sr.flipX : sr.flipX; // 반전 타일: A | 거울A | A | 거울A ...
         cloneSR.flipY = sr.flipY;
 
         tileB = clone.transform;
