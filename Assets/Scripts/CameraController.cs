@@ -32,6 +32,13 @@ public class CameraController : MonoBehaviour
     public float deathShakeDuration = 0.3f;
     public float shakeFrequency = 18f;
 
+    [Header("Fever Shake")]
+    [Tooltip("Fever 동안 계속되는 약한 지진 강도 (0 = 끔)")]
+    public float feverShakeIntensity = 0.07f;
+    public float feverShakeFrequency = 26f;
+    private bool feverShaking;
+    private FeverSystem fever;
+
     private Vector3 basePosition = new Vector3(0, 0, -10);
     
     private float currentShakeIntensity;
@@ -61,7 +68,11 @@ public class CameraController : MonoBehaviour
             gm.OnGameOver += HandleGameOver;
             gm.OnGameStart += HandleGameStart;
         }
+        fever = FeverSystem.Instance;
+        if (fever != null) fever.OnFeverChanged += HandleFever;
     }
+
+    void HandleFever(bool on) { feverShaking = on; }
 
     void OnDestroy()
     {
@@ -72,6 +83,7 @@ public class CameraController : MonoBehaviour
             gm.OnGameOver -= HandleGameOver;
             gm.OnGameStart -= HandleGameStart;
         }
+        if (fever != null) fever.OnFeverChanged -= HandleFever;
     }
 
     void Update()
@@ -94,6 +106,14 @@ public class CameraController : MonoBehaviour
 
     private void HandleShake()
     {
+        // Fever 동안 약한 지진 (다른 흔들림과 더해짐)
+        Vector3 feverOffset = Vector3.zero;
+        if (feverShaking && feverShakeIntensity > 0f)
+        {
+            float t = Time.unscaledTime * feverShakeFrequency;
+            feverOffset = new Vector3(Mathf.PerlinNoise(t, 7.3f) * 2f - 1f, Mathf.PerlinNoise(3.1f, t) * 2f - 1f, 0f) * feverShakeIntensity;
+        }
+
         if (shakeTimer > 0)
         {
             shakeTimer -= Time.unscaledDeltaTime;
@@ -105,11 +125,11 @@ public class CameraController : MonoBehaviour
             float actualIntensity = currentShakeIntensity * fadeProgress;
 
             Vector3 shakeOffset = new Vector3(xNoise, yNoise, 0f) * actualIntensity;
-            transform.position = basePosition + shakeOffset;
+            transform.position = basePosition + shakeOffset + feverOffset;
         }
         else
         {
-            transform.position = basePosition;
+            transform.position = basePosition + feverOffset;
         }
     }
 
@@ -134,6 +154,7 @@ public class CameraController : MonoBehaviour
     void HandleGameStart()
     {
         shakeTimer = 0f;
+        feverShaking = false;
         basePosition = new Vector3(minCameraX, 0f, -10f);
         transform.position = basePosition;
         if (cam != null) cam.orthographicSize = defaultOrthoSize;

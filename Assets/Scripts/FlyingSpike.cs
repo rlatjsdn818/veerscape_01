@@ -51,6 +51,7 @@ public class FlyingSpike : MonoBehaviour
         timer = warningTime;
         CreateIndicators();
         FollowScreenEdge();
+        if (SFXManager.Instance != null) SFXManager.Instance.PlayWarning(); // "!" 경고와 함께 경고음
     }
 
     void OnDestroy()

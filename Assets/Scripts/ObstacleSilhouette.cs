@@ -16,6 +16,8 @@ public class ObstacleSilhouette : MonoBehaviour
     {
         public SpriteRenderer src;
         public Material originalMaterial;
+        public Sprite originalSprite;
+        public Color originalColor;
         public SpriteRenderer[] outlines;
         public SpriteRenderer[] splits; // 색 어긋남 (2개) 없으면 null
     }
@@ -45,10 +47,17 @@ public class ObstacleSilhouette : MonoBehaviour
 
         foreach (var sr in GetComponentsInChildren<SpriteRenderer>(true))
         {
-            if (sr.gameObject.name == OutlineName) continue;
+            if (sr.gameObject.name == OutlineName || sr.gameObject.name == "FeverGlow") continue;
 
-            var e = new Entry { src = sr, originalMaterial = sr.sharedMaterial, outlines = new SpriteRenderer[Directions.Length] };
-            sr.sharedMaterial = s.fillMat;
+            var e = new Entry { src = sr, originalMaterial = sr.sharedMaterial, originalSprite = sr.sprite, originalColor = sr.color, outlines = new SpriteRenderer[Directions.Length] };
+            if (s.keepOriginalFill)
+            {
+                // 그림 그대로 + 구간 색 덧칠 없이 (흰색), 지정된 그림은 바꿔 끼움
+                sr.color = new Color(1f, 1f, 1f, sr.color.a);
+                Sprite swap = FindSwap(s, sr.sprite);
+                if (swap != null) sr.sprite = swap;
+            }
+            else sr.sharedMaterial = s.fillMat;
 
             for (int i = 0; i < Directions.Length; i++)
                 e.outlines[i] = MakeCopy(sr, s.outlineMat, sr.sortingOrder - 1); // 실루엣 뒤에
@@ -59,6 +68,14 @@ public class ObstacleSilhouette : MonoBehaviour
             entries.Add(e);
         }
         Sync();
+    }
+
+    private static Sprite FindSwap(ObstacleZoneStyle.ZoneStyle s, Sprite current)
+    {
+        if (s.spriteSwaps == null || current == null) return null;
+        foreach (var w in s.spriteSwaps)
+            if (w != null && w.from == current && w.to != null) return w.to;
+        return null;
     }
 
     private SpriteRenderer MakeCopy(SpriteRenderer sr, Material mat, int order)
@@ -79,7 +96,15 @@ public class ObstacleSilhouette : MonoBehaviour
         active = false;
         foreach (var e in entries)
         {
-            if (e.src != null) e.src.sharedMaterial = e.originalMaterial;
+            if (e.src != null)
+            {
+                e.src.sharedMaterial = e.originalMaterial;
+                if (style != null && style.keepOriginalFill)
+                {
+                    e.src.sprite = e.originalSprite;
+                    e.src.color = new Color(e.originalColor.r, e.originalColor.g, e.originalColor.b, e.src.color.a);
+                }
+            }
             foreach (var r in e.outlines)
                 if (r != null) Destroy(r.gameObject);
             if (e.splits != null)

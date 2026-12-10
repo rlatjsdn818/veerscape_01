@@ -14,6 +14,13 @@ public class ObstacleZoneStyle : MonoBehaviour
     public static ObstacleZoneStyle Instance { get; private set; }
 
     [System.Serializable]
+    public class SpriteSwap
+    {
+        public Sprite from;
+        public Sprite to;
+    }
+
+    [System.Serializable]
     public class ZoneStyle
     {
         public string zoneName;
@@ -38,6 +45,12 @@ public class ObstacleZoneStyle : MonoBehaviour
         [Range(0f, 1f)] public float shimmer;
         [Tooltip("테두리 색이 무지개로 바뀌는 속도 (초당 바퀴 수). 0 = 끔")]
         public float rainbowSpeed;
+
+        [Header("Original Look")]
+        [Tooltip("켜면 장애물을 단색으로 칠하지 않고 그림 그대로 보여줌 (테두리만 덧붙임). 바닥/천장은 Fill Color 로 칠함")]
+        public bool keepOriginalFill;
+        [Tooltip("이 단계에서 장애물 그림을 바꿔 끼움 (예: spike02 → spike02_gore)")]
+        public SpriteSwap[] spriteSwaps;
 
         [System.NonSerialized] public Material fillMat, outlineMat, splitMatA, splitMatB;
     }

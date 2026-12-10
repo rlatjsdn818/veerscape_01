@@ -16,6 +16,12 @@ public class SFXManager : MonoBehaviour
     public AudioClip clickClip;
     public AudioClip nearMissClip;
     public AudioClip deathClip;
+    [Tooltip("후반 단계(피 터지는 사망)에서 대신 나는 소리")]
+    public AudioClip goreDeathClip;
+    [Tooltip("날아오는 가시 경고(!) 소리")]
+    public AudioClip warningClip;
+    [Range(0f, 1f)] public float warningVolume = 0.8f;
+    private bool skipNextDeathSound;
     public AudioClip shardClip;
     [Tooltip("상점에서 아이템을 샀을 때")]
     public AudioClip purchaseClip;
@@ -86,8 +92,33 @@ public class SFXManager : MonoBehaviour
         audioSource.PlayOneShot(nearMissClip, (0.5f + combo * 0.1f) * sfxVolume);
     }
 
+    /// <summary>아무 효과음이나 SFX 볼륨에 맞춰 한 번 재생</summary>
+    public void PlayClip(AudioClip clip, float volume = 1f)
+    {
+        if (audioSource == null || clip == null) return;
+        audioSource.pitch = 1f;
+        audioSource.PlayOneShot(clip, volume * sfxVolume);
+    }
+
+    public void PlayWarning()
+    {
+        if (audioSource == null || warningClip == null) return;
+        audioSource.pitch = 1f;
+        audioSource.PlayOneShot(warningClip, warningVolume * sfxVolume);
+    }
+
+    /// <summary>피 터지는 사망 소리. 바로 뒤에 오는 기본 사망 소리는 생략</summary>
+    public void PlayGoreDeath()
+    {
+        if (audioSource == null || goreDeathClip == null) return;
+        audioSource.pitch = 1f;
+        audioSource.PlayOneShot(goreDeathClip, 1f * sfxVolume);
+        skipNextDeathSound = true;
+    }
+
     void HandleGameOver()
     {
+        if (skipNextDeathSound) { skipNextDeathSound = false; return; }
         if (audioSource == null || deathClip == null) return;
         audioSource.pitch = 1f;
         audioSource.PlayOneShot(deathClip, 0.7f * sfxVolume);

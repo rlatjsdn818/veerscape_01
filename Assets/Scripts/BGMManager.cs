@@ -9,6 +9,7 @@ using System.Collections.Generic;
 /// - 게임 오버(죽음) 시 FadeOut 후 정지.
 /// - 재시작/타이틀 복귀 시 다시 FadeIn.
 /// - 단계(zone)별 전용 곡이 있으면 그 단계에 들어갈 때 페이드로 교체 (예: VOID → Rotting Flesh Ambience).
+/// - Fever 중에는 Fever 전용 곡을 틀고, 끝나면 지금 단계 곡으로 돌아감.
 /// </summary>
 public class BGMManager : MonoBehaviour
 {
@@ -32,6 +33,12 @@ public class BGMManager : MonoBehaviour
     [Tooltip("단계 곡 전환 시간 (초, 앞 절반 페이드아웃 + 뒤 절반 페이드인)")]
     public float zoneFadeDuration = 2f;
 
+    [Header("Fever Track")]
+    [Tooltip("Fever 동안 재생할 곡 (비우면 단계 곡 그대로)")]
+    public AudioClip feverClip;
+    [Tooltip("Fever 곡으로 들어가고 나올 때 전환 시간 (초)")]
+    public float feverFadeDuration = 0.6f;
+
     [Header("Volume")]
     [Tooltip("배경음악 최대 볼륨")]
     [Range(0f, 1f)]
@@ -43,6 +50,8 @@ public class BGMManager : MonoBehaviour
 
     private AudioSource audioSource;
     private Coroutine currentFade; // 페이드 코루틴만 추적 (다른 코루틴 영향 없음)
+    private string currentZone;    // 지금 단계 (Fever 가 끝나면 이 단계 곡으로 돌아감)
+    private FeverSystem fever;
 
     void Awake()
     {
@@ -115,6 +124,10 @@ public class BGMManager : MonoBehaviour
             gm.OnZoneChanged -= HandleZoneChanged;
             gm.OnZoneChanged += HandleZoneChanged;
         }
+
+        if (fever != null) fever.OnFeverChanged -= HandleFeverChanged;
+        fever = FeverSystem.Instance;
+        if (fever != null) fever.OnFeverChanged += HandleFeverChanged;
     }
 
     void OnDestroy()
@@ -126,10 +139,12 @@ public class BGMManager : MonoBehaviour
             gm.OnGameOver -= HandleGameOver;
             gm.OnZoneChanged -= HandleZoneChanged;
         }
+        if (fever != null) fever.OnFeverChanged -= HandleFeverChanged;
     }
 
     void HandleGameStart()
     {
+        currentZone = null;
         // 이전 판이 단계 곡(VOID 등)에서 끝났으면 기본 BGM 으로 되돌림
         if (bgmClip != null && audioSource.clip != bgmClip)
         {
@@ -144,13 +159,24 @@ public class BGMManager : MonoBehaviour
 
     void HandleZoneChanged(string zoneName)
     {
+        currentZone = zoneName;
         var gm = GameManager.Instance;
         if (gm != null && gm.CurrentState != GameManager.GameState.Playing) return;
+        if (fever != null && fever.IsFever && feverClip != null) return; // Fever 중엔 Fever 곡 유지, 끝나면 이 단계 곡으로
         SwitchTo(ClipForZone(zoneName), zoneFadeDuration);
+    }
+
+    void HandleFeverChanged(bool on)
+    {
+        if (feverClip == null) return;
+        var gm = GameManager.Instance;
+        if (gm != null && gm.CurrentState != GameManager.GameState.Playing) return;
+        SwitchTo(on ? feverClip : ClipForZone(currentZone), feverFadeDuration);
     }
 
     private AudioClip ClipForZone(string zoneName)
     {
+        if (string.IsNullOrEmpty(zoneName)) return bgmClip;
         foreach (var t in zoneTracks)
         {
             if (t != null && t.clip != null && string.Equals(t.zoneName, zoneName, System.StringComparison.OrdinalIgnoreCase))

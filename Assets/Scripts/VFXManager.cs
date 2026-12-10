@@ -25,6 +25,15 @@ public class VFXManager : MonoBehaviour
     [Tooltip("보라색 마름모 효과의 색")]
     public Color diamondColor = new Color(0.68f, 0.3f, 1f, 1f);
 
+    [Header("Gore Death (후반 단계 사망 연출)")]
+    [Tooltip("사망 위치에서 크게 터지는 피 (예: CFXR2 Blood Shape Splash)")]
+    public ParticleSystem goreSplashPrefab;
+    [Tooltip("사방으로 뿜어지는 피 줄기 (예: CFXR2 Blood (Directional))")]
+    public ParticleSystem goreSprayPrefab;
+    public float goreSplashScale = 2.5f;
+    public int goreSprayCount = 7;
+    public float goreSprayScale = 1.8f;
+
     // 노란색 이펙트를 색만 바꿔 만든 런타임 템플릿 (비활성 부모 아래 보관)
     private Transform templateRoot;
     private ParticleSystem whiteTemplate, diamondTemplate;
@@ -58,6 +67,42 @@ public class VFXManager : MonoBehaviour
     public void SpawnDeathEffect(Vector3 position)
     {
         PlayParticle(deathEffectPrefab, position);
+    }
+
+    /// <summary>후반 단계 사망: 피가 크게 터지고 사방으로 뿜어져 나감</summary>
+    public void SpawnGoreDeath(Vector3 position)
+    {
+        if (goreSplashPrefab != null)
+        {
+            PlayScaled(goreSplashPrefab, position, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)), goreSplashScale);
+            PlayScaled(goreSplashPrefab, position, Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)), goreSplashScale * 0.65f);
+        }
+        if (goreSprayPrefab != null)
+        {
+            float step = 360f / Mathf.Max(1, goreSprayCount);
+            for (int i = 0; i < goreSprayCount; i++)
+            {
+                float a = i * step + Random.Range(-step * 0.4f, step * 0.4f);
+                PlayScaled(goreSprayPrefab, position, Quaternion.Euler(0f, 0f, a), goreSprayScale * Random.Range(0.8f, 1.2f));
+            }
+        }
+        if (goreSplashPrefab == null && goreSprayPrefab == null) SpawnDeathEffect(position);
+    }
+
+    private void PlayScaled(ParticleSystem prefab, Vector3 position, Quaternion rotation, float scale)
+    {
+        ParticleSystem ps = Instantiate(prefab, position, rotation);
+        if (!ps.gameObject.activeSelf) ps.gameObject.SetActive(true);
+        ps.transform.localScale = Vector3.one * scale;
+        float life = 0f;
+        foreach (var p in ps.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var main = p.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy; // 크기를 키운 만큼 파티클도 커지게
+            life = Mathf.Max(life, main.duration + main.startLifetime.constantMax);
+        }
+        ps.Play(true);
+        Destroy(ps.gameObject, life + 0.5f);
     }
 
     public void SpawnShardCollectEffect(Vector3 position)

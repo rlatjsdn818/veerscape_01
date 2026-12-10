@@ -342,11 +342,30 @@ public class PlayerController : MonoBehaviour
         OnTriggerEnter2D(other);
     }
 
+    [Header("Gore Death")]
+    [Tooltip("이 단계들에서 죽으면 피가 터지는 사망 연출")]
+    public string[] goreDeathZones = { "REALIZATION", "UTOPIA" };
+
+    private bool IsGoreZone()
+    {
+        if (gm == null || goreDeathZones == null || !DifficultyConfig.HasProfile) return false;
+        string zone = DifficultyConfig.GetTier(gm.Distance).zoneName;
+        foreach (var z in goreDeathZones)
+            if (string.Equals(z, zone, System.StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     void Die()
     {
         if (isDead || isEntering) return;
         isDead = true;
-        if (VFXManager.Instance != null) VFXManager.Instance.SpawnDeathEffect(transform.position);
+        if (IsGoreZone())
+        {
+            // 후반 단계: 피가 공격적으로 터지는 사망 + 전용 소리
+            if (VFXManager.Instance != null) VFXManager.Instance.SpawnGoreDeath(transform.position);
+            if (SFXManager.Instance != null) SFXManager.Instance.PlayGoreDeath();
+        }
+        else if (VFXManager.Instance != null) VFXManager.Instance.SpawnDeathEffect(transform.position);
 
         // 공 본체를 조각내서 흩뿌림 (화면 스크롤은 멈추므로 scrollSpeed 0)
         var body = GetComponent<SpriteRenderer>();
