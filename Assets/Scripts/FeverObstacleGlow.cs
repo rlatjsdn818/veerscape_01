@@ -15,7 +15,7 @@ public class FeverObstacleGlow : MonoBehaviour
     [Tooltip("Veerscape/SpriteSolidColor 셰이더 (비우면 장애물 스타일의 것을 사용)")]
     public Shader solidColorShader;
 
-    private const string GlowName = "FeverGlow";
+    public const string GlowName = "FeverGlow";
 
     private static readonly Vector2[] Directions =
     {
@@ -107,15 +107,9 @@ public class FeverObstacleGlow : MonoBehaviour
         {
             var r = e.copies[i];
             if (r == null) continue;
-            r.sprite = src.sprite;
-            r.enabled = src.enabled;
-            r.drawMode = src.drawMode;
-            if (src.drawMode != SpriteDrawMode.Simple) r.size = src.size;
-            r.flipX = src.flipX;
-            r.flipY = src.flipY;
-            r.color = new Color(1f, 1f, 1f, src.color.a);
+            ObstacleSilhouette.CopyState(src, r, 1f);
             Vector2 d = Directions[i] * outlineWidth;
-            r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
+            ObstacleSilhouette.SetLocalPos(r.transform, new Vector3(d.x / sx, d.y / sy, 0f));
         }
     }
 

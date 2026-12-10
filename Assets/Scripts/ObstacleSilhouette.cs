@@ -167,7 +167,7 @@ public class ObstacleSilhouette : MonoBehaviour
                 if (r == null) continue;
                 CopyState(src, r, outlineAlpha);
                 Vector2 d = Directions[i] * style.outlineWidth + jitterOffset;
-                r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
+                SetLocalPos(r.transform, new Vector3(d.x / sx, d.y / sy, 0f));
             }
 
             if (e.splits != null)
@@ -178,20 +178,30 @@ public class ObstacleSilhouette : MonoBehaviour
                     if (r == null) continue;
                     CopyState(src, r, 1f);
                     Vector2 d = new Vector2(i == 0 ? -style.splitOffset : style.splitOffset, 0f) + (i == 0 ? splitJitterA : splitJitterB);
-                    r.transform.localPosition = new Vector3(d.x / sx, d.y / sy, 0f);
+                    SetLocalPos(r.transform, new Vector3(d.x / sx, d.y / sy, 0f));
                 }
             }
         }
     }
 
-    private static void CopyState(SpriteRenderer src, SpriteRenderer r, float alpha)
+    /// <summary>복사본 상태를 원본에 맞춤. 값이 실제로 바뀐 것만 대입 (매 프레임 렌더러를 갱신하지 않도록)</summary>
+    public static void CopyState(SpriteRenderer src, SpriteRenderer r, float alpha)
     {
-        r.sprite = src.sprite;
-        r.enabled = src.enabled;
-        r.drawMode = src.drawMode;
-        if (src.drawMode != SpriteDrawMode.Simple) r.size = src.size;
-        r.flipX = src.flipX;
-        r.flipY = src.flipY;
-        r.color = new Color(1f, 1f, 1f, src.color.a * alpha);
+        Sprite sp = src.sprite;
+        if (!ReferenceEquals(r.sprite, sp)) r.sprite = sp;
+        bool en = src.enabled;
+        if (r.enabled != en) r.enabled = en;
+        var dm = src.drawMode;
+        if (r.drawMode != dm) r.drawMode = dm;
+        if (dm != SpriteDrawMode.Simple && r.size != src.size) r.size = src.size;
+        if (r.flipX != src.flipX) r.flipX = src.flipX;
+        if (r.flipY != src.flipY) r.flipY = src.flipY;
+        var c = new Color(1f, 1f, 1f, src.color.a * alpha);
+        if (r.color != c) r.color = c;
+    }
+
+    public static void SetLocalPos(Transform t, Vector3 p)
+    {
+        if (t.localPosition != p) t.localPosition = p;
     }
 }
