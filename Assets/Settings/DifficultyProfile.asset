@@ -42,7 +42,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 0
   - zoneName: TENSION
-    minDistance: 600
+    minDistance: 1000
     scrollSpeed: 7.2
     verticalSpeed: 5.2
     spawnIntervalMin: 0.8
@@ -56,7 +56,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 0
   - zoneName: FRACTURE
-    minDistance: 1000
+    minDistance: 1700
     scrollSpeed: 8.0
     verticalSpeed: 5.6
     spawnIntervalMin: 0.75
@@ -70,7 +70,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 1
   - zoneName: INVERSION
-    minDistance: 1500
+    minDistance: 2200
     scrollSpeed: 8.0
     verticalSpeed: 5.6
     spawnIntervalMin: 0.7
@@ -84,7 +84,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 1
   - zoneName: DISTORTION
-    minDistance: 2000
+    minDistance: 2700
     scrollSpeed: 9.5
     verticalSpeed: 6.4
     spawnIntervalMin: 0.65
@@ -98,7 +98,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 1
   - zoneName: REALIZATION
-    minDistance: 2500
+    minDistance: 3500
     scrollSpeed: 7.0
     verticalSpeed: 4.5
     spawnIntervalMin: 0.6
@@ -112,7 +112,7 @@ MonoBehaviour:
     zigzag: 1
     randomMix: 1
   - zoneName: UTOPIA
-    minDistance: 3000
+    minDistance: 4444
     scrollSpeed: 6
     verticalSpeed: 4.8
     spawnIntervalMin: 0.35
